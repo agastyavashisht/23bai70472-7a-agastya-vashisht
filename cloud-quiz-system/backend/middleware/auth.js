@@ -38,7 +38,7 @@ export async function verifyToken(req, res, next) {
  * Require teacher or admin role
  */
 export function requireTeacher(req, res, next) {
-  if (req.user?.role !== 'teacher' && req.user?.role !== 'admin') {
+  if (!req.user?.approved || (req.user?.role !== 'teacher' && req.user?.role !== 'admin')) {
     return res.status(403).json({ error: 'Teacher access required' });
   }
   next();

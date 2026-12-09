@@ -46,7 +46,7 @@ export default function Result() {
         {/* Score Card */}
         <div className="card" style={{
           textAlign: 'center',
-          background: `linear-gradient(135deg, ${color}15 0%, ${color}05 100%)`,
+          background: 'var(--cq-surface)',
           borderTop: `4px solid ${color}`,
           marginBottom: '24px',
         }}>
@@ -67,7 +67,7 @@ export default function Result() {
               width: `${percentage}%`,
               height: '100%',
               borderRadius: '999px',
-              background: `linear-gradient(90deg, ${color}, ${color}cc)`,
+              background: color,
               transition: 'width 1s ease',
             }} />
           </div>
@@ -76,7 +76,7 @@ export default function Result() {
             <button onClick={() => navigate('/student')}>← Back to Dashboard</button>
             <button
               onClick={() => navigate('/student')}
-              style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}
+              style={{ background: 'var(--cq-accent)' }}
             >
               Take Another Quiz
             </button>
@@ -86,7 +86,7 @@ export default function Result() {
         {/* Question Review */}
         {questions.length > 0 && (
           <div className="card" style={{ marginBottom: '24px' }}>
-            <h3 style={{ marginBottom: '20px' }}>📋 Answer Explanations</h3>
+            <h3 style={{ marginBottom: '20px' }}>Answer review</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {questions.map((q, i) => {
                 const studentIdx = answers[q.id];

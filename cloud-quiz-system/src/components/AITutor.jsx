@@ -20,7 +20,7 @@ export default function AITutor({ questions = [], answers = {} }) {
 
   const handleAsk = async (e) => {
     e.preventDefault();
-    if (!userQuery.trim() || !selectedQuestion) return;
+    if (!userQuery.trim() || !selectedQuestion || loading) return;
 
     const q = selectedQuestion;
     const studentAnswerIndex = answers[q.id];
@@ -39,13 +39,14 @@ export default function AITutor({ questions = [], answers = {} }) {
         correctAnswer,
         explanation: q.explanation || '',
         userQuery: userMsg,
+        history: chatHistory.filter(m => !m.isError).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text })).slice(-8),
       });
 
       setChatHistory(prev => [...prev, { role: 'ai', text: result.response }]);
     } catch (err) {
       setChatHistory(prev => [...prev, {
         role: 'ai',
-        text: 'Sorry, I could not connect to the AI tutor right now. Please try again.',
+        text: err.message || 'Tutor unavailable. Please try again.',
         isError: true,
       }]);
     } finally {
@@ -54,6 +55,7 @@ export default function AITutor({ questions = [], answers = {} }) {
   };
 
   const selectQuestion = (q) => {
+    if (loading) return;
     setSelectedQuestion(q);
     setChatHistory([]);
     setUserQuery('');
@@ -68,11 +70,11 @@ export default function AITutor({ questions = [], answers = {} }) {
     <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
       {/* Header */}
       <div style={{
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        background: 'var(--cq-accent)',
         padding: '20px 24px',
         color: 'white',
       }}>
-        <h3 style={{ color: 'white', margin: 0, marginBottom: '4px' }}>🤖 AI Tutor</h3>
+        <h3 style={{ color: 'white', margin: 0, marginBottom: '4px' }}>Study tutor</h3>
         <p style={{ margin: 0, opacity: 0.85, fontSize: '14px' }}>
           Select a question below to get an explanation or ask anything about it
         </p>
@@ -196,7 +198,7 @@ export default function AITutor({ questions = [], answers = {} }) {
                       padding: '12px 16px',
                       borderRadius: msg.role === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
                       background: msg.role === 'user'
-                        ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+                        ? 'var(--cq-accent)'
                         : msg.isError ? '#fee2e2' : '#f1f5f9',
                       color: msg.role === 'user' ? 'white' : msg.isError ? '#991b1b' : '#1e293b',
                       fontSize: '14px',
@@ -245,7 +247,7 @@ export default function AITutor({ questions = [], answers = {} }) {
                   disabled={loading || !userQuery.trim()}
                   style={{
                     padding: '10px 20px',
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    background: 'var(--cq-accent)',
                     opacity: loading || !userQuery.trim() ? 0.6 : 1,
                     fontSize: '14px',
                   }}
