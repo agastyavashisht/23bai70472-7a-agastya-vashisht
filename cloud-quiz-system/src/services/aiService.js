@@ -86,10 +86,10 @@ export async function rejectDraftQuestion(quizId, draftId) {
 /* ─────────────────────────────────────────────
    STUDENT: Ask AI tutor
 ───────────────────────────────────────────── */
-export async function askAITutor({ question, studentAnswer, correctAnswer, explanation, userQuery }) {
+export async function askAITutor({ question, studentAnswer, correctAnswer, explanation, userQuery, mode, context, history = [] }) {
   return apiFetch('/api/ai/tutor', {
     method: 'POST',
-    body: JSON.stringify({ question, studentAnswer, correctAnswer, explanation, userQuery }),
+    body: JSON.stringify({ question, studentAnswer, correctAnswer, explanation, userQuery, mode, context, history }),
   });
 }
 

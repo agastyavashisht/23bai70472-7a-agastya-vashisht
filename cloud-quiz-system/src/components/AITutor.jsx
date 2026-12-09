@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { askAITutor } from '../services/aiService';
+import TutorAnswer from './TutorAnswer';
 
 /**
  * AI Tutor chat panel - shown after quiz submission on the Result page
@@ -20,7 +21,7 @@ export default function AITutor({ questions = [], answers = {} }) {
 
   const handleAsk = async (e) => {
     e.preventDefault();
-    if (!userQuery.trim() || !selectedQuestion) return;
+    if (loading || !userQuery.trim() || !selectedQuestion) return;
 
     const q = selectedQuestion;
     const studentAnswerIndex = answers[q.id];
@@ -39,13 +40,15 @@ export default function AITutor({ questions = [], answers = {} }) {
         correctAnswer,
         explanation: q.explanation || '',
         userQuery: userMsg,
+        mode: 'quiz',
+        history: chatHistory.filter(m => !m.isError).slice(-8).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text })),
       });
 
       setChatHistory(prev => [...prev, { role: 'ai', text: result.response }]);
     } catch (err) {
       setChatHistory(prev => [...prev, {
         role: 'ai',
-        text: 'Sorry, I could not connect to the AI tutor right now. Please try again.',
+        text: err.message || 'Sorry, I could not connect to the AI tutor right now. Please try again.',
         isError: true,
       }]);
     } finally {
@@ -54,6 +57,7 @@ export default function AITutor({ questions = [], answers = {} }) {
   };
 
   const selectQuestion = (q) => {
+    if (loading) return;
     setSelectedQuestion(q);
     setChatHistory([]);
     setUserQuery('');
@@ -208,7 +212,7 @@ export default function AITutor({ questions = [], answers = {} }) {
                           🤖 AI Tutor
                         </div>
                       )}
-                      {msg.text}
+                      {msg.role === 'ai' && !msg.isError ? <TutorAnswer text={msg.text} /> : <span style={{ whiteSpace: 'pre-wrap' }}>{msg.text}</span>}
                     </div>
                   </div>
                 ))}

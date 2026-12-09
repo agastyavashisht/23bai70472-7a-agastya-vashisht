@@ -4,6 +4,7 @@ import { getSubjectDetail } from '../../services/subjectService';
 import { AuthContext } from '../../context/AuthContext';
 import { askAITutor } from '../../services/aiService';
 import Navbar from '../../components/Navbar';
+import TutorAnswer from '../../components/TutorAnswer';
 
 const SUBJECT_GRADIENTS = [
   'linear-gradient(135deg,#667eea,#764ba2)',
@@ -26,7 +27,7 @@ function SyllabusAITutor({ subject, units }) {
 
   const handleAsk = async (e) => {
     e.preventDefault();
-    if (!query.trim()) return;
+    if (loading || !query.trim()) return;
     const q = query.trim();
     setQuery('');
     setMessages(prev => [...prev, { role: 'user', text: q }]);
@@ -40,14 +41,14 @@ function SyllabusAITutor({ subject, units }) {
 
       const result = await askAITutor({
         question: `Syllabus topic from ${subject.name}`,
-        studentAnswer: '',
-        correctAnswer: context.substring(0, 500),
-        explanation: context.substring(0, 1000),
+        mode: 'study',
+        context: context.slice(0, 10000),
+        history: messages.filter(m => !m.isError).slice(-8).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text })),
         userQuery: q,
       });
       setMessages(prev => [...prev, { role: 'ai', text: result.response }]);
-    } catch {
-      setMessages(prev => [...prev, { role: 'ai', text: 'Could not reach AI tutor. Please try again.', isError: true }]);
+    } catch (err) {
+      setMessages(prev => [...prev, { role: 'ai', text: err.message || 'Could not reach AI tutor. Please try again.', isError: true }]);
     } finally {
       setLoading(false);
     }
@@ -58,6 +59,8 @@ function SyllabusAITutor({ subject, units }) {
     'Give me key points to remember',
     'Explain this in simple terms',
     'What are common exam questions on this?',
+    'Teach this in detail with examples',
+    'Explain with a diagram and reference image',
   ];
 
   return (
@@ -77,7 +80,7 @@ function SyllabusAITutor({ subject, units }) {
           <p style={{ fontSize: '12px', fontWeight: '600', color: '#64748b', marginBottom: '8px' }}>Focus on a unit (optional):</p>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <button
-              onClick={() => setSelectedUnit(null)}
+              disabled={loading} onClick={() => { setSelectedUnit(null); setMessages([]); }}
               style={{
                 padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600',
                 border: '1.5px solid', cursor: 'pointer',
@@ -88,7 +91,7 @@ function SyllabusAITutor({ subject, units }) {
             >All</button>
             {units.map(u => (
               <button key={u.id}
-                onClick={() => setSelectedUnit(u)}
+                disabled={loading} onClick={() => { setSelectedUnit(u); setMessages([]); }}
                 style={{
                   padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600',
                   border: '1.5px solid', cursor: 'pointer',
@@ -126,7 +129,7 @@ function SyllabusAITutor({ subject, units }) {
               color: msg.role === 'user' ? 'white' : msg.isError ? '#991b1b' : '#1e293b',
             }}>
               {msg.role === 'ai' && <div style={{ fontSize: '11px', fontWeight: '700', opacity: 0.6, marginBottom: '3px' }}>🤖 AI Tutor</div>}
-              {msg.text}
+              {msg.role === 'ai' && !msg.isError ? <TutorAnswer text={msg.text} /> : <span style={{ whiteSpace: 'pre-wrap' }}>{msg.text}</span>}
             </div>
           </div>
         ))}

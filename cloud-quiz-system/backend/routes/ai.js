@@ -237,38 +237,32 @@ router.get('/drafts/:quizId', verifyToken, requireTeacher, async (req, res) => {
    Body: { question, studentAnswer, correctAnswer, explanation, userQuery }
 ============================================================ */
 router.post('/tutor', verifyToken, requireStudent, async (req, res) => {
-  const { question, studentAnswer, correctAnswer, explanation, userQuery } = req.body;
-
-  if (!userQuery || userQuery.trim().length < 3) {
-    return res.status(400).json({ error: 'Please enter a question' });
+  const { question, studentAnswer, correctAnswer, explanation, userQuery, mode, context, history } = req.body;
+  if (typeof userQuery !== 'string' || userQuery.trim().length < 3 || userQuery.length > 4000) {
+    return res.status(400).json({ error: 'Enter a question between 3 and 4000 characters.' });
   }
-
-  if (!question) {
-    return res.status(400).json({ error: 'Question context required' });
-  }
-
+  if (typeof question !== 'string' || !question.trim()) return res.status(400).json({ error: 'Question context required' });
+  const clean = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
+  const safeHistory = Array.isArray(history) ? history.slice(-8)
+    .filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')
+    .map(m => ({ role: m.role, content: clean(m.content, 2500) })) : [];
   try {
     const response = await getTutorExplanation(
-      question,
-      studentAnswer || 'Not answered',
-      correctAnswer,
-      explanation,
-      userQuery
+      clean(question, 2000), clean(studentAnswer, 2000) || 'Not answered',
+      clean(correctAnswer, 2000), clean(explanation, 4000), userQuery.trim(),
+      { mode: mode === 'study' ? 'study' : 'quiz', context: clean(context, 10000), history: safeHistory }
     );
-
-    // Log tutor interaction to Firestore for analytics
-    await db.collection('tutor_interactions').add({
-      studentId: req.user.uid,
-      question,
-      userQuery,
-      response,
-      timestamp: Date.now(),
-    });
-
+    try {
+      await db.collection('tutor_interactions').add({
+        studentId: req.user.uid, question: clean(question, 2000), userQuery: userQuery.trim(), response, timestamp: Date.now(),
+      });
+    } catch (logError) {
+      console.warn('Tutor analytics unavailable:', logError.message);
+    }
     res.json({ success: true, response });
-
   } catch (err) {
     console.error('Tutor error:', err);
+    if (err.status === 429) return res.status(429).json({ error: 'AI rate limit reached. Try again in a minute or ask for a shorter answer.' });
     res.status(500).json({ error: 'AI tutor unavailable. Please try again.' });
   }
 });
