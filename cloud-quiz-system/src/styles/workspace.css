@@ -135,3 +135,5 @@ body { background:var(--cq-bg); color:var(--cq-text); }
 .ai-gen-page .gen-btn { background:var(--cq-accent)!important; color:var(--cq-on-accent)!important; box-shadow:none!important; }
 .ai-gen-page .glass-card-icon,.ai-gen-page .q-review-card::before { background:var(--cq-accent)!important; }
 @media(max-width:700px){.dashboard-container {padding:14px;margin:12px auto;} .cq-role-layout {flex-direction:column!important; height:auto!important; overflow:visible!important;} .cq-side {width:100%!important; flex-direction:row!important; overflow:auto!important; border-right:0; border-bottom:1px solid var(--cq-line);} .cq-side>div:first-child {display:none;} .cq-side>button {width:auto!important; flex-shrink:0;} .cq-side>div:last-child {margin:0!important;padding:0!important; flex-shrink:0;} .cq-role-main {overflow:visible!important;} .cq-home-stats {grid-template-columns:repeat(2,minmax(0,1fr));} .cq-milestones {grid-template-columns:repeat(2,minmax(0,1fr));} }
+
+@media(max-width:700px){div:has(>.cq-role-layout){height:auto!important;overflow:visible!important;}}

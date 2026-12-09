@@ -77,11 +77,12 @@ export default function StudentDashboard() {
   };
 
   const calculateStats = () => {
-    if (myAttempts.length === 0) return null;
-    const totalQuizzes  = myAttempts.length;
-    const avgScore      = myAttempts.reduce((s, a) => s + (a.score / a.total) * 100, 0) / totalQuizzes;
-    const bestScore     = Math.max(...myAttempts.map(a => (a.score / a.total) * 100));
-    const passedQuizzes = myAttempts.filter(a => (a.score / a.total) * 100 >= 50).length;
+    const validAttempts = myAttempts.filter(a => Number(a.total) > 0);
+    if (!validAttempts.length) return null;
+    const totalQuizzes  = validAttempts.length;
+    const avgScore      = validAttempts.reduce((s, a) => s + (a.score / a.total) * 100, 0) / totalQuizzes;
+    const bestScore     = Math.max(...validAttempts.map(a => (a.score / a.total) * 100));
+    const passedQuizzes = validAttempts.filter(a => (a.score / a.total) * 100 >= 50).length;
     return {
       totalQuizzes,
       avgScore: avgScore.toFixed(1),

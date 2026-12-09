@@ -1,6 +1,7 @@
 import { useEffect, useState, useContext } from "react";
 import { collection, getDocs, updateDoc, deleteDoc, doc, setDoc, addDoc, serverTimestamp, query, orderBy, onSnapshot } from "firebase/firestore";
-import { createUserWithEmailAndPassword } from "firebase/auth";
+import { createUserWithEmailAndPassword, getAuth, sendEmailVerification, deleteUser } from "firebase/auth";
+import { initializeApp, getApp, deleteApp } from "firebase/app";
 import { auth, db } from "../../firebase/firebase";
 import { ToastContext } from "../../context/ToastContext";
 import { getAllQuizzes, getQuizAttempts, deleteQuiz } from "../../services/quizService";
@@ -150,16 +151,21 @@ export default function AdminDashboard() {
     e.preventDefault();
     if (!teacherEmail || !teacherPassword) { warning('Fill all fields', 3000); return; }
     setCreating(true);
+    let secondary, newUser, profileSaved = false;
     try {
-      const cred = await createUserWithEmailAndPassword(auth, teacherEmail, teacherPassword);
+      secondary = initializeApp(getApp().options, 'teacher-create-' + Date.now());
+      const cred = await createUserWithEmailAndPassword(getAuth(secondary), teacherEmail.trim(), teacherPassword);
+      newUser = cred.user;
       await setDoc(doc(db, 'users', cred.user.uid), {
         email: teacherEmail, name: teacherName || '', role: 'teacher', approved: true, createdAt: Date.now(),
       });
-      success('Teacher created!', 3000);
+      profileSaved = true;
+      try { await sendEmailVerification(newUser); success('Teacher created. Verification email sent.', 3000); }
+      catch { warning('Teacher created. Ask them to resend the verification email from sign in.', 5000); }
       setTeacherEmail(''); setTeacherPassword(''); setTeacherName('');
       loadAll();
-    } catch (err) { error(err.message, 4000); }
-    finally { setCreating(false); }
+    } catch (err) { if (newUser && !profileSaved) await deleteUser(newUser).catch(() => {}); error(err.message, 4000); }
+    finally { if (secondary) await deleteApp(secondary).catch(() => {}); setCreating(false); }
   };
 
   /* ── Announcements ── */

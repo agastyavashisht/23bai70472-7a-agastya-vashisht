@@ -80,6 +80,19 @@ service cloud.firestore {
       allow create: if isApprovedStudent();
     }
 
+    match /announcements/{announcementId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+    match /studentGoals/{userId} {
+      allow read, write: if isApprovedStudent() && request.auth.uid == userId;
+    }
+    match /messages/{messageId} {
+      allow read: if isSignedIn() && (request.auth.uid in resource.data.participants || resource.data.receiverId == request.auth.uid);
+      allow create: if (isApprovedStudent() || isTeacher()) && request.resource.data.senderId == request.auth.uid && request.resource.data.participants.size() == 2 && request.auth.uid in request.resource.data.participants && request.resource.data.receiverId in request.resource.data.participants && request.resource.data.receiverId != request.auth.uid;
+      allow update: if isSignedIn() && resource.data.receiverId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+    }
+
     // ── Goals ─────────────────────────────────────────────────
     match /goals/{goalId} {
       allow read, write: if isSignedIn() &&
@@ -89,7 +102,12 @@ service cloud.firestore {
     // ── Study Groups ──────────────────────────────────────────
     match /studyGroups/{groupId} {
       allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow create: if isApprovedStudent() && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if isAdmin() || (isApprovedStudent() && resource.data.createdBy == request.auth.uid);
+      match /messages/{messageId} {
+        allow read: if isSignedIn();
+        allow create: if isApprovedStudent() && request.resource.data.userId == request.auth.uid;
+      }
     }
   }
 }
