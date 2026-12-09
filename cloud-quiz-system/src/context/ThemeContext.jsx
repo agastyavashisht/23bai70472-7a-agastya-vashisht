@@ -4,12 +4,12 @@ export const ThemeContext = createContext();
 
 export function ThemeProvider({ children }) {
   const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem('darkMode');
-    return saved ? JSON.parse(saved) : false;
+    const saved = localStorage.getItem('cloudquiz-theme-v2');
+    return saved ? saved === 'true' : true;
   });
 
   useEffect(() => {
-    localStorage.setItem('darkMode', JSON.stringify(darkMode));
+    localStorage.setItem('cloudquiz-theme-v2', JSON.stringify(darkMode));
     if (darkMode) {
       document.documentElement.classList.add('dark-mode');
     } else {
@@ -17,7 +17,7 @@ export function ThemeProvider({ children }) {
     }
   }, [darkMode]);
 
-  const toggleDarkMode = () => setDarkMode(!darkMode);
+  const toggleDarkMode = () => setDarkMode(v => !v);
 
   return (
     <ThemeContext.Provider value={{ darkMode, toggleDarkMode }}>

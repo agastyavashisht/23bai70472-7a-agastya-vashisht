@@ -1,290 +1,57 @@
-import { useEffect, useState, useContext } from "react";
-import { getAllQuizzes, getStudentAttempts } from "../../services/quizService";
-import { getAllSubjects } from "../../services/subjectService";
-import { useNavigate } from "react-router-dom";
-import { AuthContext } from "../../context/AuthContext";
-import Navbar from "../../components/Navbar";
-import { SkeletonQuizGrid, SkeletonDashboard } from "../../components/Loading";
-import StudyGroups from "./StudyGroups";
-import AskTeacher from "./AskTeacher";
-import Goals from "./Goals";
-import StudentHome from "./StudentHome";
+import { useState, useEffect, useContext, useMemo } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { FiGrid, FiBookOpen, FiClipboard, FiBarChart2, FiTarget, FiUsers, FiMessageCircle, FiSearch, FiArrowUpRight, FiArrowRight, FiClock, FiCheck, FiRefreshCw, FiZap, FiChevronRight, FiActivity } from 'react-icons/fi';
+import { AuthContext } from '../../context/AuthContext';
+import { getAllQuizzes, getStudentAttempts } from '../../services/quizService';
+import { getAllSubjects } from '../../services/subjectService';
+import Navbar from '../../components/Navbar';
+import Goals from './Goals';
+import StudyGroups from './StudyGroups';
+import AskTeacher from './AskTeacher';
 
-const SUBJECT_GRADIENTS = [
-  'var(--cq-soft)',
-  'var(--cq-soft)',
-  'var(--cq-soft)',
-  'var(--cq-soft)',
-  'var(--cq-soft)',
-  'var(--cq-soft)',
-];
-
-function PendingQuizCard({ quiz, onStart }) {
-  const isExpired = quiz.deadline && Date.now() > quiz.deadline;
-  const dueSoon   = quiz.deadline && !isExpired && Date.now() > quiz.deadline - 86400000;
-  return (
-    <div className="quiz-card" style={{ borderTop: `3px solid ${isExpired ? '#94a3b8' : '#ef4444'}`, opacity: isExpired ? 0.7 : 1 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-        <h3 style={{ margin: 0, flex: 1 }}>{quiz.title}</h3>
-        {isExpired
-          ? <span style={{ background: '#f1f5f9', color: 'var(--cq-muted)', borderRadius: '8px', padding: '2px 8px', fontSize: '11px', fontWeight: '700', flexShrink: 0, marginLeft: '8px' }}>EXPIRED</span>
-          : <span style={{ background: '#fee2e2', color: '#ef4444', borderRadius: '8px', padding: '2px 8px', fontSize: '11px', fontWeight: '700', flexShrink: 0, marginLeft: '8px' }}>NEW</span>
-        }
-      </div>
-      <div className="quiz-meta">
-        <div className="quiz-meta-item">📚 {quiz.topic}</div>
-        <div className="quiz-meta-item">⏱️ {quiz.duration} min</div>
-        {quiz.aiGenerated && <div className="quiz-meta-item" style={{ color: '#667eea' }}>🤖 AI</div>}
-      </div>
-      {quiz.deadline && (
-        <div style={{ fontSize: '12px', marginTop: '6px', padding: '4px 10px', borderRadius: '8px', fontWeight: '600',
-          background: isExpired ? '#f1f5f9' : dueSoon ? '#fff7ed' : '#f0fdf4',
-          color: isExpired ? '#94a3b8' : dueSoon ? '#c2410c' : '#15803d' }}>
-          📅 {isExpired ? 'Expired' : 'Due'}: {new Date(quiz.deadline).toLocaleString()}
-        </div>
-      )}
-      <button onClick={() => !isExpired && onStart(quiz.id)} disabled={isExpired}
-        style={{ marginTop: '10px', opacity: isExpired ? 0.5 : 1, cursor: isExpired ? 'not-allowed' : 'pointer' }}>
-        {isExpired ? 'Expired' : 'Start Test →'}
-      </button>
-    </div>
-  );
+const tabs=[['home','Overview',FiGrid],['subjects','Subjects',FiBookOpen],['tests','Quizzes',FiClipboard],['analytics','Analytics',FiBarChart2],['goals','Goals',FiTarget],['groups','Study groups',FiUsers],['messages','Ask teacher',FiMessageCircle]];
+const pct=a=>a?.total>0?Math.round(a.score/a.total*100):0;
+const date=x=>x?new Date(x).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—';
+const tones=['violet','blue','orange','mint'];
+function Empty({text}) {return <div className="rx-empty"><FiClipboard/><p>{text}</p></div>}
+function Metric({label,value,Icon}) {return <div className="rx-metric"><div><Icon/><span>{label}</span></div><strong>{value}</strong></div>}
+function SubjectRow({subject,index,onClick}) {return <button className="rx-list-row" onClick={onClick}><span className={'rx-tile '+tones[index%4]}><FiBookOpen/></span><span className="rx-row-text"><strong>{subject.name}</strong><small>{subject.description||'Syllabus, quizzes and AI tutor'}</small></span><FiChevronRight className="rx-faint"/></button>}
+function QuizRow({quiz,attempt,onStart}){const expired=quiz.deadline&&Date.now()>quiz.deadline;return <div className="rx-list-row"><span className={'rx-tile '+(attempt?'mint':'orange')}><FiClipboard/></span><span className="rx-row-text"><strong>{quiz.title}</strong><small>{quiz.topic||'Quiz'} · {quiz.duration} min{quiz.deadline?' · Due '+date(quiz.deadline):''}</small></span>{attempt&&<span className="rx-result">{pct(attempt)}%</span>}<button className="rx-small-btn" disabled={expired} onClick={onStart}>{expired?'Expired':attempt?'Retake':'Start'} {!expired&&<FiArrowRight/>}</button></div>}
+export default function StudentDashboard(){
+  const {currentUser}=useContext(AuthContext);
+  const navigate=useNavigate(),[params,setParams]=useSearchParams();
+  const tab=tabs.some(t=>t[0]===params.get('view'))?params.get('view'):'home';
+  const setTab=t=>setParams(t==='home'?{}:{view:t});
+  const [quizzes,setQuizzes]=useState([]),[subjects,setSubjects]=useState([]),[attempts,setAttempts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[search,setSearch]=useState('');
+  async function load(){if(!currentUser?.uid)return;setLoading(true);setError('');try{const [q,s,a]=await Promise.all([getAllQuizzes(),getAllSubjects(),getStudentAttempts(currentUser.uid)]);setQuizzes(q);setSubjects(s);setAttempts(a);}catch(e){setError(e.message||'Unable to load your workspace');}finally{setLoading(false)}}
+  useEffect(()=>{load()},[currentUser?.uid]);
+  useEffect(()=>{setSearch('')},[tab]);
+  const ordered=useMemo(()=>[...attempts].sort((a,b)=>b.submittedAt-a.submittedAt),[attempts]);
+  const attempted=new Set(ordered.map(a=>a.quizId)),pending=quizzes.filter(q=>!attempted.has(q.id)),available=pending.filter(q=>!q.deadline||Date.now()<q.deadline);
+  const scores=ordered.filter(a=>a.total>0).map(pct),avg=scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length):0,passed=scores.filter(n=>n>=50).length;
+  const stats=scores.length?{totalQuizzes:scores.length,avgScore:avg,bestScore:Math.max(...scores),passedQuizzes:passed,passRate:Math.round(passed/scores.length*100)}:null;
+  const matches=(...v)=>v.join(' ').toLowerCase().includes(search.trim().toLowerCase());
+  const goSubject=s=>navigate('/subject/'+s.id);
+  const start=q=>navigate('/quiz/'+q.id);
+  const title=tabs.find(t=>t[0]===tab)?.[1];
+  const userLabel=currentUser?.displayName||currentUser?.email?.split('@')[0]||'Student';
+  return <><Navbar/><div className="rx-shell">
+    <aside className="rx-sidebar"><div className="rx-workspace-label"><span className="rx-avatar">{userLabel.slice(0,1).toUpperCase()}</span><div><strong>Personal workspace</strong><small>Student</small></div></div><span className="rx-side-label">WORKSPACE</span><nav aria-label="Student navigation">{tabs.slice(0,4).map(([id,label,Icon])=><button className={'rx-nav-item '+(id===tab?'selected':'')} key={id} aria-current={id===tab?'page':undefined} onClick={()=>setTab(id)}><Icon/>{label}{id==='tests'&&available.length>0&&<span>{available.length}</span>}</button>)}</nav><span className="rx-side-label">LEARNING</span><nav>{tabs.slice(4).map(([id,label,Icon])=><button className={'rx-nav-item '+(id===tab?'selected':'')} key={id} aria-current={id===tab?'page':undefined} onClick={()=>setTab(id)}><Icon/>{label}</button>)}</nav><div className="rx-side-footer"><FiZap/> CloudQuiz workspace <span>v2</span></div></aside>
+    <main className="rx-main"><div className="rx-crumb"><span>Workspace</span><FiChevronRight/><strong>{title}</strong><button onClick={load} disabled={loading} className="rx-quiet" aria-label="Refresh workspace"><FiRefreshCw/></button></div>
+      <header className="rx-page-heading"><div><h1>{tab==='home'?'Overview':title}</h1><p>{tab==='home'?'Your learning activity, courses and next steps.':{subjects:'Browse your course material.',tests:'Manage your available and completed quizzes.',analytics:'Review performance across your attempts.',goals:'Set and track your learning goals.',groups:'Learn together.',messages:'Connect with your teachers.'}[tab]}</p></div>{['home','subjects','tests'].includes(tab)&&<button className="rx-action" onClick={()=>setTab(tab==='tests'?'subjects':'tests')}><FiZap/>{tab==='tests'?'Browse subjects':'Find a quiz'}<FiArrowRight/></button>}</header>
+      {error&&<div className="rx-error" role="alert">{error}<button onClick={load}>Retry</button></div>}
+      {loading&&['home','subjects','tests','analytics'].includes(tab)?<div className="rx-empty" role="status">Loading workspace…</div>:<>
+      {tab==='home'&&<><div className="rx-metrics"><Metric label="Subjects" value={subjects.length} Icon={FiBookOpen}/><Metric label="Completed attempts" value={attempts.length} Icon={FiCheck}/><Metric label="Average score" value={scores.length?avg+'%':'—'} Icon={FiActivity}/><Metric label="Available quizzes" value={available.length} Icon={FiClipboard}/></div>
+      <div className="rx-overview-grid"><section className="rx-panel"><div className="rx-panel-head"><div><h2>Performance</h2><p>Latest quiz attempts</p></div><button className="rx-quiet" onClick={()=>setTab('analytics')}>View analytics <FiArrowUpRight/></button></div>{scores.length?<div className="rx-chart"><div className="rx-chart-axis"><span>100%</span><span>50%</span><span>0%</span></div><div className="rx-chart-bars">{ordered.filter(a=>a.total>0).slice(0,8).reverse().map(a=><div key={a.id} title={pct(a)+'%'}><span>{pct(a)}%</span><i style={{height:Math.max(2,pct(a))+'%'}}/><small>{date(a.submittedAt)}</small></div>)}</div></div>:<Empty text="Complete a quiz to see your performance."/>}</section>
+      <section className="rx-panel"><div className="rx-panel-head"><div><h2>Up next</h2><p>Available quizzes</p></div><button className="rx-quiet" onClick={()=>setTab('tests')}><FiArrowUpRight/></button></div>{available.length?available.slice(0,3).map(q=><QuizRow key={q.id} quiz={q} onStart={()=>start(q)}/>):<Empty text="You're all caught up."/>}</section></div>
+      <section className="rx-panel"><div className="rx-panel-head"><div><h2>Your subjects</h2><p>Open a course to study or ask the AI tutor</p></div><button className="rx-quiet" onClick={()=>setTab('subjects')}>All subjects <FiArrowRight/></button></div>{subjects.length?subjects.slice(0,5).map((s,i)=><SubjectRow key={s.id} subject={s} index={i} onClick={()=>goSubject(s)}/>):<Empty text="No subjects have been added yet."/>}</section>
+      <section className="rx-panel"><div className="rx-panel-head"><h2>Recent activity</h2></div>{ordered.length?ordered.slice(0,5).map(a=><div className="rx-list-row" key={a.id}><span className="rx-tile mint"><FiCheck/></span><span className="rx-row-text"><strong>{quizzes.find(q=>q.id===a.quizId)?.title||'Quiz'}</strong><small>{date(a.submittedAt)}</small></span><span className="rx-result">{pct(a)}%</span></div>):<Empty text="Your completed quizzes will appear here."/>}</section></>}
+      {['subjects','tests'].includes(tab)&&<><label className="rx-search"><FiSearch/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={'Search '+title.toLowerCase()+'…'}/></label>{tab==='subjects'?<section className="rx-panel">{subjects.filter(s=>matches(s.name,s.description)).map((s,i)=><SubjectRow key={s.id} subject={s} index={i} onClick={()=>goSubject(s)}/>)}{!subjects.some(s=>matches(s.name,s.description))&&<Empty text="No matching subjects."/>}</section>:<>{[['Available & pending',pending],['Completed',quizzes.filter(q=>attempted.has(q.id))]].map(([label,list])=><section className="rx-panel" key={label}><div className="rx-panel-head"><h2>{label}</h2></div>{list.filter(q=>matches(q.title,q.topic)).map(q=><QuizRow key={q.id} quiz={q} attempt={ordered.find(a=>a.quizId===q.id)} onStart={()=>start(q)}/>)}{!list.some(q=>matches(q.title,q.topic))&&<Empty text="No matching quizzes."/>}</section>)}</>}</>}
+      {tab==='analytics'&&<><div className="rx-metrics"><Metric label="Attempts" value={attempts.length} Icon={FiClipboard}/><Metric label="Average score" value={scores.length?avg+'%':'—'} Icon={FiActivity}/><Metric label="Best score" value={scores.length?Math.max(...scores)+'%':'—'} Icon={FiTarget}/><Metric label="Pass rate" value={stats?stats.passRate+'%':'—'} Icon={FiCheck}/></div><section className="rx-panel"><div className="rx-panel-head"><h2>Attempt history</h2></div>{ordered.length?ordered.map(a=><div className="rx-list-row" key={a.id}><span className="rx-tile mint"><FiCheck/></span><span className="rx-row-text"><strong>{quizzes.find(q=>q.id===a.quizId)?.title||'Quiz'}</strong><small>{date(a.submittedAt)}</small></span><span>{a.score}/{a.total}</span><span className="rx-result">{pct(a)}%</span></div>):<Empty text="No attempts yet."/>}</section></>}
+      {tab==='goals'&&<Goals stats={stats} myAttempts={attempts}/>}
+      {tab==='groups'&&<StudyGroups/>}
+      {tab==='messages'&&<AskTeacher/>}
+      </>}
+      <footer className="rx-footer">CloudQuiz <span>Study smarter, one session at a time.</span></footer>
+    </main></div></>;
 }
-export default function StudentDashboard() {
-  const [quizzes, setQuizzes]       = useState([]);
-  const [subjects, setSubjects]     = useState([]);
-  const [myAttempts, setMyAttempts] = useState([]);
-  const [activeTab, setActiveTab]   = useState('home');
-  const [loading, setLoading]       = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const navigate = useNavigate();
-  const { currentUser } = useContext(AuthContext);
-
-  useEffect(() => { if (currentUser?.uid) loadData(); }, [currentUser?.uid]);
-
-  const loadData = async () => {
-    setLoading(true); setLoadError('');
-    try {
-    const [quizzesData, subjectsData, allAttempts] = await Promise.all([
-      getAllQuizzes(),
-      getAllSubjects().catch(() => []),
-      getStudentAttempts(currentUser.uid),
-    ]);
-    setQuizzes(quizzesData);
-    setSubjects(subjectsData);
-    setMyAttempts(allAttempts.filter(a => a.studentId === currentUser.uid));
-    } catch { setLoadError('Could not load your workspace. Please try again.'); } finally { setLoading(false); }
-  };
-
-  const calculateStats = () => {
-    const validAttempts = myAttempts.filter(a => Number(a.total) > 0);
-    if (!validAttempts.length) return null;
-    const totalQuizzes  = validAttempts.length;
-    const avgScore      = validAttempts.reduce((s, a) => s + (a.score / a.total) * 100, 0) / totalQuizzes;
-    const bestScore     = Math.max(...validAttempts.map(a => (a.score / a.total) * 100));
-    const passedQuizzes = validAttempts.filter(a => (a.score / a.total) * 100 >= 50).length;
-    return {
-      totalQuizzes,
-      avgScore: avgScore.toFixed(1),
-      bestScore: bestScore.toFixed(1),
-      passedQuizzes,
-      passRate: ((passedQuizzes / totalQuizzes) * 100).toFixed(1),
-    };
-  };
-
-  const stats = calculateStats();
-  const attemptedQuizIds = new Set(myAttempts.map(a => a.quizId));
-  const pendingQuizzes   = quizzes.filter(q => !attemptedQuizIds.has(q.id));
-  const doneQuizzes      = quizzes.filter(q => attemptedQuizIds.has(q.id));
-
-  const TABS = [
-    { key: 'home',      label: 'Overview' },
-    { key: 'subjects',  label: 'Subjects' },
-    { key: 'tests',     label: `Quizzes${pendingQuizzes.length ? ` (${pendingQuizzes.length})` : ''}` },
-    { key: 'analytics', label: 'Analytics' },
-    { key: 'goals',     label: 'Goals' },
-    { key: 'groups',    label: 'Study groups' },
-    { key: 'messages',  label: 'Ask teacher' },
-  ];
-
-  /* ── stat card helper ── */
-  const StatCard = ({ icon, label, value, color, sub }) => (
-    <div style={{ background: 'var(--cq-surface)', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
-      <div style={{ fontSize: '26px', marginBottom: '8px' }}>{icon}</div>
-      <div style={{ fontSize: '28px', fontWeight: '800', color, lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</div>
-      {sub && <div style={{ fontSize: '12px', color: 'var(--cq-muted)', marginTop: '4px' }}>{sub}</div>}
-    </div>
-  );
-
-  return (
-    <>
-      <Navbar />
-      <div className="dashboard-container">
-        <h2>Learning workspace</h2>
-        {loadError && <div className="cq-error" role="alert">{loadError} <button onClick={loadData}>Retry</button></div>}
-
-        <div className="tab-navigation">
-          {TABS.map(tab => (
-            <button key={tab.key} className={`tab-btn ${activeTab === tab.key ? 'active' : ''}`} onClick={() => setActiveTab(tab.key)}>
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* ══════════════ HOME ══════════════ */}
-        {activeTab === 'home' && (
-          <div className="tab-content">
-            {loading ? <SkeletonDashboard /> : (
-              <StudentHome
-                stats={stats}
-                myAttempts={myAttempts}
-                quizzes={quizzes}
-                subjects={subjects}
-                pendingQuizzes={pendingQuizzes}
-                currentUser={currentUser}
-                setActiveTab={setActiveTab}
-              />
-            )}
-          </div>
-        )}
-
-        {/* ══════════════ SUBJECTS ══════════════ */}
-        {activeTab === 'subjects' && (
-          <div className="tab-content">
-            <h3>My Subjects</h3>
-            {loading ? <SkeletonQuizGrid count={4} /> : subjects.length === 0 ? (
-              <div className="empty-state"><h3>No subjects yet</h3><p>Your teacher hasn't added any subjects yet</p></div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '18px' }}>
-                {subjects.map(subject => {
-                  const gradient = SUBJECT_GRADIENTS[subject.colorIndex % SUBJECT_GRADIENTS.length];
-                  return (
-                    <div key={subject.id} onClick={() => navigate(`/subject/${subject.id}`)}
-                      style={{ background: 'var(--cq-surface)', borderRadius: '10px', overflow: 'hidden', border: '1px solid #e2e8f0', cursor: 'pointer', transition: 'all 0.2s ease', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}
-                      onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 12px 32px rgba(0,0,0,0.12)'; }}
-                      onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.05)'; }}
-                    >
-                      <div style={{ background: gradient, height: '80px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px' }}>📚</div>
-                      <div style={{ padding: '18px' }}>
-                        <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: '700', color: 'var(--cq-text)' }}>{subject.name}</h3>
-                        {subject.description && <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--cq-muted)', lineHeight: '1.5' }}>{subject.description}</p>}
-                        <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '10px', background: '#f1f5f9', color: '#475569', fontWeight: '600' }}>View Syllabus →</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ══════════════ TESTS ══════════════ */}
-        {activeTab === 'tests' && (
-          <div className="tab-content">
-            <div style={{ marginBottom: '32px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-                <h3 style={{ margin: 0 }}>🔔 Pending Tests</h3>
-                {pendingQuizzes.length > 0 && <span style={{ background: '#ef4444', color: 'white', borderRadius: '10px', padding: '2px 10px', fontSize: '12px', fontWeight: '700' }}>{pendingQuizzes.length}</span>}
-              </div>
-              {loading ? <SkeletonQuizGrid count={3} /> : pendingQuizzes.length === 0 ? (
-                <div style={{ padding: '32px', background: '#f0fdf4', borderRadius: '16px', textAlign: 'center', border: '1px solid #bbf7d0' }}>
-                  <div style={{ fontSize: '36px', marginBottom: '8px' }}>🎉</div>
-                  <p style={{ color: '#15803d', fontWeight: '600', margin: 0 }}>All caught up! No pending tests.</p>
-                </div>
-              ) : (
-                <div className="quiz-grid">
-                  {pendingQuizzes.map(quiz => (
-                    <div key={quiz.id} className="quiz-card" style={{ borderTop: '3px solid #ef4444' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                        <h3 style={{ margin: 0, flex: 1 }}>{quiz.title}</h3>
-                        <span style={{ background: '#fee2e2', color: '#ef4444', borderRadius: '8px', padding: '2px 8px', fontSize: '11px', fontWeight: '700', flexShrink: 0, marginLeft: '8px' }}>NEW</span>
-                      </div>
-                      <div className="quiz-meta">
-                        <div className="quiz-meta-item">📚 {quiz.topic}</div>
-                        <div className="quiz-meta-item">⏱️ {quiz.duration} min</div>
-                        {quiz.aiGenerated && <div className="quiz-meta-item" style={{ color: '#667eea' }}>🤖 AI</div>}
-                      </div>
-                      <button onClick={() => navigate(`/quiz/${quiz.id}`)}>Start Test →</button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            {doneQuizzes.length > 0 && (
-              <div>
-                <h3 style={{ marginBottom: '16px' }}>✅ Completed Tests</h3>
-                <div className="quiz-grid">
-                  {doneQuizzes.map(quiz => {
-                    const attempt = myAttempts.find(a => a.quizId === quiz.id);
-                    const pct = attempt ? Math.round((attempt.score / attempt.total) * 100) : null;
-                    return (
-                      <div key={quiz.id} className="quiz-card" style={{ borderTop: '3px solid #10b981', opacity: 0.85 }}>
-                        <h3>{quiz.title}</h3>
-                        <div className="quiz-meta">
-                          <div className="quiz-meta-item">📚 {quiz.topic}</div>
-                          <div className="quiz-meta-item">⏱️ {quiz.duration} min</div>
-                        </div>
-                        {pct !== null && (
-                          <div style={{ margin: '8px 0', padding: '6px 12px', borderRadius: '8px', background: pct >= 50 ? '#f0fdf4' : '#fff5f5', color: pct >= 50 ? '#15803d' : '#dc2626', fontWeight: '700', fontSize: '14px' }}>
-                            Score: {attempt.score}/{attempt.total} ({pct}%) {pct >= 50 ? '✅' : '❌'}
-                          </div>
-                        )}
-                        <button onClick={() => navigate(`/quiz/${quiz.id}`)} style={{ background: '#f1f5f9', color: '#374151' }}>Retake →</button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ══════════════ ANALYTICS ══════════════ */}
-        {activeTab === 'analytics' && (
-          <div className="tab-content">
-            <h3>My Performance Analytics</h3>
-            {loading ? <SkeletonDashboard /> : stats ? (
-              <>
-                <div className="quiz-info">
-                  <div className="info-card"><h4>Quizzes Taken</h4><p>{stats.totalQuizzes}</p></div>
-                  <div className="info-card"><h4>Average Score</h4><p>{stats.avgScore}%</p></div>
-                  <div className="info-card"><h4>Best Score</h4><p>{stats.bestScore}%</p></div>
-                  <div className="info-card"><h4>Pass Rate</h4><p>{stats.passRate}%</p></div>
-                  <div className="info-card"><h4>Passed</h4><p>{stats.passedQuizzes}/{stats.totalQuizzes}</p></div>
-                </div>
-                <div className="card">
-                  <h3>Recent Attempts</h3>
-                  <div className="attempts-table">
-                    {[...myAttempts].sort((a, b) => b.submittedAt - a.submittedAt).slice(0, 10).map(attempt => {
-                      const pct  = ((attempt.score / attempt.total) * 100).toFixed(1);
-                      const quiz = quizzes.find(q => q.id === attempt.quizId);
-                      return (
-                        <div key={attempt.id} className="attempt-card">
-                          <div className="attempt-header">
-                            <div>
-                              <h4>{quiz?.title || 'Quiz'}</h4>
-                              <p className="attempt-date">{new Date(attempt.submittedAt).toLocaleString()}</p>
-                            </div>
-                            <span className={`score-badge ${pct >= 50 ? 'passed' : 'failed'}`}>{attempt.score}/{attempt.total} ({pct}%)</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="empty-state"><h3>No attempts yet</h3><p>Take a quiz to see your analytics</p></div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'goals'    && <div className="tab-content"><Goals stats={stats} myAttempts={myAttempts} /></div>}
-        {activeTab === 'groups'   && <div className="tab-content"><h3>Study Groups</h3><StudyGroups /></div>}
-        {activeTab === 'messages' && <div className="tab-content"><h3>Ask Your Teacher</h3><AskTeacher /></div>}
-      </div>
-    </>
-  );
-}
-

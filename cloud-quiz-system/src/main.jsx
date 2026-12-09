@@ -7,6 +7,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastContext";
 import "./styles/global.css";
 import "./styles/workspace.css";
+import "./styles/raycast.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <BrowserRouter>
