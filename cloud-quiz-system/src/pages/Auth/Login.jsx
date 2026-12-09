@@ -174,13 +174,13 @@ export default function Login() {
         {/* ── LEFT PANEL — lock animation video ── */}
         <div className="ls-left">
           
-          <div className="ls-left-content">
+          <div className="rx-auth-art" aria-hidden="true"><div className="rx-auth-window"><div className="rx-auth-window-top"><i/><i/><i/><span>CloudQuiz / workspace</span></div><div className="rx-auth-window-search"><span>⌕</span> What would you like to study?<kbd>Ctrl K</kbd></div><div className="rx-auth-window-label">QUICK ACTIONS</div><div className="rx-auth-window-row active"><b>↗</b><span>Open a subject<small>Browse syllabus and study materials</small></span><em>↵</em></div><div className="rx-auth-window-row"><b>✓</b><span>Take a quiz<small>Test your understanding</small></span></div><div className="rx-auth-window-row"><b>✦</b><span>Ask the AI tutor<small>Get an explanation</small></span></div></div></div><div className="ls-left-content">
             <div className="ls-brand">
-              <span className="ls-brand-icon">CQ</span>
+              <span className="ls-brand-icon">⌘</span>
               <span className="ls-brand-name">CloudQuiz</span>
             </div>
-            <h2 className="ls-left-title">A better way to learn.</h2>
-            <p className="ls-left-sub">Practice, review and build confidence.</p>
+            <h2 className="ls-left-title">Your focus. Your progress.</h2>
+            <p className="ls-left-sub">One workspace for coursework, assessments and better answers.</p>
           </div>
         </div>
 
@@ -191,7 +191,7 @@ export default function Login() {
             {/* Header */}
             <div className="ls-form-header">
               <h1 className="ls-form-title">Sign in</h1>
-              <p className="ls-form-sub">Login to continue your CloudQuiz journey</p>
+              <p className="ls-form-sub">Enter your credentials to open your workspace.</p>
             </div>
 
             {/* Email not verified banner */}
@@ -242,7 +242,7 @@ export default function Login() {
               </div>
 
               <button type="submit" className="ls-submit-btn" disabled={busy}>
-                Sign In →
+                {busy ? 'Signing in…' : 'Sign in →'}
               </button>
             </form>
 
@@ -255,7 +255,7 @@ export default function Login() {
             {/* Switch to signup */}
             <p className="ls-switch">
               Don't have an account?{' '}
-              <span onClick={() => navigate('/signup')} className="ls-switch-link">Sign Up</span>
+              <button type="button" onClick={() => navigate('/signup')} className="ls-switch-link">Create account</button>
             </p>
 
           </div>

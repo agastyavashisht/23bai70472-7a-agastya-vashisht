@@ -72,9 +72,9 @@ export default function Signup() {
   const LeftPanel = () => (
     <div className="ls-left">
       
-      <div className="ls-left-content">
+      <div className="rx-auth-art" aria-hidden="true"><div className="rx-auth-window"><div className="rx-auth-window-top"><i/><i/><i/><span>CloudQuiz / workspace</span></div><div className="rx-auth-window-search"><span>⌕</span> What would you like to study?<kbd>Ctrl K</kbd></div><div className="rx-auth-window-label">QUICK ACTIONS</div><div className="rx-auth-window-row active"><b>↗</b><span>Open a subject<small>Browse syllabus and study materials</small></span><em>↵</em></div><div className="rx-auth-window-row"><b>✓</b><span>Take a quiz<small>Test your understanding</small></span></div><div className="rx-auth-window-row"><b>✦</b><span>Ask the AI tutor<small>Get an explanation</small></span></div></div></div><div className="ls-left-content">
         <div className="ls-brand">
-          <span className="ls-brand-icon">CQ</span>
+          <span className="ls-brand-icon">⌘</span>
           <span className="ls-brand-name">CloudQuiz</span>
         </div>
         <h2 className="ls-left-title">

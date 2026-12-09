@@ -1,3 +1,4 @@
+import { FiGrid, FiUsers, FiClipboard, FiFlag, FiBell, FiUserPlus, FiBarChart2, FiBookOpen, FiMessageCircle, FiPlus, FiSettings } from 'react-icons/fi';
 import { useEffect, useState, useContext } from "react";
 import { collection, getDocs, updateDoc, deleteDoc, doc, setDoc, addDoc, serverTimestamp, query, orderBy, onSnapshot } from "firebase/firestore";
 import { createUserWithEmailAndPassword, getAuth, sendEmailVerification, deleteUser } from "firebase/auth";
@@ -249,7 +250,7 @@ export default function AdminDashboard() {
               onMouseEnter={e => { if (activeNav !== item.key) e.currentTarget.style.background = '#1e293b40'; }}
               onMouseLeave={e => { if (activeNav !== item.key) e.currentTarget.style.background = 'transparent'; }}
             >
-              <span className="cq-side-icon" aria-hidden="true">{item.label.slice(0,1)}</span>
+              <span className="cq-side-icon" aria-hidden="true">{(() => { const Icon = ({ overview:FiGrid, users:FiUsers, quizzes:FiClipboard, flagged:FiFlag, announcements:FiBell, create:FiPlus, analytics:FiBarChart2, subjects:FiBookOpen, messages:FiMessageCircle, reports:FiBarChart2 })[item.key] || FiSettings; return <Icon/>; })()}</span>
               <span style={{ flex: 1 }}>{item.label}</span>
               {item.key === 'users'    && pending.length > 0  && <span style={{ background: '#f59e0b', color: 'white', borderRadius: '10px', padding: '1px 7px', fontSize: '11px', fontWeight: '700' }}>{pending.length}</span>}
               {item.key === 'flagged'  && flagged.length > 0  && <span style={{ background: '#ef4444', color: 'white', borderRadius: '10px', padding: '1px 7px', fontSize: '11px', fontWeight: '700' }}>{flagged.length}</span>}

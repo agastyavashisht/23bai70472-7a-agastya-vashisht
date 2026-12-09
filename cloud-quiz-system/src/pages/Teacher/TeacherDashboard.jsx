@@ -1,3 +1,4 @@
+import { FiGrid, FiUsers, FiClipboard, FiFlag, FiBell, FiUserPlus, FiBarChart2, FiBookOpen, FiMessageCircle, FiPlus, FiSettings } from 'react-icons/fi';
 import { useState, useContext, useEffect } from "react";
 import { createQuiz, addQuestionToQuiz, getAllQuizzes, getQuizAttempts, getAttemptsByTeacher, deleteAllQuizzesByTeacher } from "../../services/quizService";
 import { AuthContext } from "../../context/AuthContext";
@@ -194,7 +195,7 @@ export default function TeacherDashboard() {
               onMouseEnter={e => { if (activeNav !== item.key) e.currentTarget.style.background = '#1e293b'; }}
               onMouseLeave={e => { if (activeNav !== item.key) e.currentTarget.style.background = 'transparent'; }}
             >
-              <span className="cq-side-icon" aria-hidden="true">{item.label.slice(0,1)}</span>
+              <span className="cq-side-icon" aria-hidden="true">{(() => { const Icon = ({ overview:FiGrid, users:FiUsers, quizzes:FiClipboard, flagged:FiFlag, announcements:FiBell, create:FiPlus, analytics:FiBarChart2, subjects:FiBookOpen, messages:FiMessageCircle, reports:FiBarChart2 })[item.key] || FiSettings; return <Icon/>; })()}</span>
               {item.label}
               {item.key === 'reports' && flaggedCount > 0 && (
                 <span style={{ marginLeft: 'auto', background: '#ef4444', color: 'white', borderRadius: '10px', padding: '1px 7px', fontSize: '11px', fontWeight: '700' }}>{flaggedCount}</span>
