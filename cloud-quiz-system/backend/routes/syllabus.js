@@ -47,7 +47,13 @@ router.post('/parse-image', verifyToken, requireTeacher, async (req, res) => {
     res.json({ success: true, extractedText: extracted, ...structured });
   } catch (err) {
     console.error('Parse image error:', err);
-    res.status(500).json({ error: 'Failed to process image: ' + err.message });
+    if (err.status === 429) {
+      return res.status(429).json({ error: 'AI rate limit reached. Wait a minute and try again, or use a smaller syllabus image.' });
+    }
+    if (!err.status && /^(Syllabus image contains too much text|No readable text found)/.test(err.message || '')) {
+      return res.status(422).json({ error: err.message });
+    }
+    res.status(500).json({ error: 'Failed to process image. Try again or paste the syllabus text.' });
   }
 });
 
@@ -120,9 +126,17 @@ async function extractTextFromImage(base64, mimeType) {
       },
     ],
     temperature: 0.1,
-    max_tokens: 4000,
+    // Keep OCR below the free-tier output-token budget; no reasoning needed.
+    reasoning_effort: 'none',
+    max_completion_tokens: 900,
   });
-  return completion.choices[0].message.content.trim();
+  const choice = completion.choices[0];
+  if (choice?.finish_reason === 'length') {
+    throw new Error('Syllabus image contains too much text. Crop it into smaller sections or paste the text instead.');
+  }
+  const extracted = choice?.message?.content?.trim();
+  if (!extracted) throw new Error('No readable text found. Try a clearer image.');
+  return extracted;
 }
 
 async function parseSyllabusText(text, subjectName) {
