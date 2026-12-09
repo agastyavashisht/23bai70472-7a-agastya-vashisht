@@ -12,11 +12,11 @@ service cloud.firestore {
     }
 
     function isTeacher() {
-      return isSignedIn() && getUserData().role == 'teacher';
+      return isSignedIn() && getUserData().role == 'teacher' && getUserData().approved == true;
     }
 
     function isAdmin() {
-      return isSignedIn() && getUserData().role == 'admin';
+      return isSignedIn() && getUserData().role == 'admin' && getUserData().approved == true;
     }
 
     function isTeacherOrAdmin() {
@@ -30,7 +30,9 @@ service cloud.firestore {
     // ── Users ─────────────────────────────────────────────────
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow write: if request.auth.uid == userId || isAdmin();
+      allow create: if isAdmin() || (isSignedIn() && request.auth.uid == userId && request.resource.data.role in ['student', 'teacher'] && request.resource.data.approved == false);
+      allow update: if isAdmin() || (isSignedIn() && request.auth.uid == userId && request.resource.data.role == resource.data.role && request.resource.data.approved == resource.data.approved);
+      allow delete: if isAdmin();
     }
 
     // ── Subjects & Units ──────────────────────────────────────
@@ -68,9 +70,8 @@ service cloud.firestore {
       allow read: if isSignedIn() && (
         resource.data.studentId == request.auth.uid || isTeacherOrAdmin()
       );
-      allow create: if isApprovedStudent();
-      allow update: if isApprovedStudent() &&
-        resource.data.studentId == request.auth.uid;
+      allow create: if isApprovedStudent() && request.resource.data.studentId == request.auth.uid;
+      allow update: if isApprovedStudent() && resource.data.studentId == request.auth.uid && request.resource.data.studentId == request.auth.uid;
     }
 
     // ── Tutor interactions ────────────────────────────────────

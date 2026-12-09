@@ -71,16 +71,14 @@ export default function Signup() {
   /* ── Shared left panel ── */
   const LeftPanel = () => (
     <div className="ls-left">
-      <video className="ls-lock-video" autoPlay loop muted playsInline>
-        <source src="/lock-animation.mp4" type="video/mp4" />
-      </video>
+      
       <div className="ls-left-content">
         <div className="ls-brand">
-          <span className="ls-brand-icon">☁️</span>
-          <span className="ls-brand-name">Cloud Quiz</span>
+          <span className="ls-brand-icon">CQ</span>
+          <span className="ls-brand-name">CloudQuiz</span>
         </div>
         <h2 className="ls-left-title">
-          {step === 2 ? "Almost There! 🎉" : "Join the\nCommunity 🚀"}
+          {step === 2 ? "Check your inbox" : "Make learning a habit."}
         </h2>
         <p className="ls-left-sub">
           {step === 2
@@ -95,10 +93,8 @@ export default function Signup() {
   if (step === 2) {
     return (
       <div className="ls-root">
-        <video className="ls-bg-video" autoPlay loop muted playsInline>
-          <source src="/login-bg.mp4" type="video/mp4" />
-        </video>
-        <div className="ls-bg-overlay" />
+        
+        
         <div className="ls-card">
           <LeftPanel />
           <div className="ls-right">
@@ -153,10 +149,8 @@ export default function Signup() {
   /* ══════════════ STEP 1: Signup form ══════════════ */
   return (
     <div className="ls-root">
-      <video className="ls-bg-video" autoPlay loop muted playsInline>
-        <source src="/login-bg.mp4" type="video/mp4" />
-      </video>
-      <div className="ls-bg-overlay" />
+      
+      
 
       <div className="ls-card">
         <LeftPanel />
@@ -165,7 +159,7 @@ export default function Signup() {
           <div className="ls-form-wrap">
 
             <div className="ls-form-header">
-              <h1 className="ls-form-title">Create Account ✨</h1>
+              <h1 className="ls-form-title">Create your account</h1>
               <p className="ls-form-sub">Email verification + admin approval required</p>
             </div>
 
@@ -187,7 +181,7 @@ export default function Signup() {
               ))}
             </div>
 
-            <form onSubmit={handleSignup} className="ls-form" noValidate>
+            <form onSubmit={handleSignup} className="ls-form">
               {/* Name */}
               <div className="ls-field">
                 <span className="ls-field-icon">

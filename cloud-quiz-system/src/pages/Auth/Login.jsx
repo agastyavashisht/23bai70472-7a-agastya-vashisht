@@ -3,8 +3,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   sendPasswordResetEmail,
-  sendEmailVerification,
-  createUserWithEmailAndPassword
+  sendEmailVerification
 } from "firebase/auth";
 import { auth, googleProvider, db } from "../../firebase/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -12,17 +11,10 @@ import { useNavigate } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
 import "../../styles/login-split.css";
 
-// Demo accounts config
-const DEMO_ACCOUNTS = {
-  admin:   { email: 'admin@quiz.com',   password: 'admin123',   role: 'admin',   approved: true },
-  teacher: { email: 'teacher@quiz.com', password: 'teacher123', role: 'teacher', approved: true },
-  student: { email: 'student@quiz.com', password: 'student123', role: 'student', approved: true },
-};
-
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [demoLoading, setDemoLoading] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [showResendVerify, setShowResendVerify] = useState(false);
   const [statusModal, setStatusModal] = useState(null); // { type: 'pending'|'not_registered', role?, name? }
   const navigate = useNavigate();
@@ -38,6 +30,8 @@ export default function Login() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     try {
       const userCred = await signInWithEmailAndPassword(auth, email, password);
 
@@ -81,7 +75,7 @@ export default function Login() {
       } else {
         error(err.message, 4000);
       }
-    }
+    } finally { setBusy(false); }
   };
 
   const handleGoogleLogin = async () => {
@@ -98,7 +92,10 @@ export default function Login() {
           createdAt: Date.now(),
         });
       }
-      redirectByRole(user.uid);
+      if (!existingUser.exists() || existingUser.data()?.approved !== true) {
+        await auth.signOut(); setStatusModal({ type: 'pending', role: existingUser.data()?.role || 'student' }); return;
+      }
+      await redirectByRole(user.uid);
     } catch (err) {
       error(err.message, 4000);
     }
@@ -130,84 +127,14 @@ export default function Login() {
     }
   };
 
-  /**
-   * One-click demo login:
-   * 1. Try to sign in directly
-   * 2. If account doesn't exist (invalid-credential), create it + Firestore doc, then sign in
-   */
-  const handleDemoLogin = async (role) => {
-    const account = DEMO_ACCOUNTS[role];
-    setDemoLoading(role);
-
-    try {
-      // Try signing in first
-      const userCred = await signInWithEmailAndPassword(auth, account.email, account.password);
-
-      // Make sure Firestore doc exists with correct role
-      const userRef = doc(db, "users", userCred.user.uid);
-      const userSnap = await getDoc(userRef);
-      if (!userSnap.exists()) {
-        await setDoc(userRef, {
-          email: account.email,
-          role: account.role,
-          approved: account.approved,
-          createdAt: Date.now(),
-        });
-      }
-
-      success(`Logged in as ${role}!`, 2000);
-      redirectByRole(userCred.user.uid);
-
-    } catch (err) {
-      // Account doesn't exist yet — create it automatically
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found') {
-        try {
-          info(`Creating demo ${role} account...`, 2000);
-
-          const newCred = await createUserWithEmailAndPassword(auth, account.email, account.password);
-
-          // Save role to Firestore
-          await setDoc(doc(db, "users", newCred.user.uid), {
-            email: account.email,
-            role: account.role,
-            approved: account.approved,
-            createdAt: Date.now(),
-          });
-
-          success(`Demo ${role} account created! Logging in...`, 2000);
-
-          // Navigate based on role
-          if (account.role === 'admin') navigate('/admin');
-          else if (account.role === 'teacher') navigate('/teacher');
-          else navigate('/student');
-
-        } catch (createErr) {
-          error('Failed to create demo account: ' + createErr.message, 5000);
-        }
-      } else {
-        error(err.message, 4000);
-      }
-    } finally {
-      setDemoLoading(null);
-    }
-  };
-
-  const DEMO_BUTTONS = [
-    { role: 'admin',   label: '👨‍💼 Admin',   desc: 'admin@quiz.com' },
-    { role: 'teacher', label: '👨‍🏫 Teacher', desc: 'teacher@quiz.com' },
-    { role: 'student', label: '👨‍🎓 Student', desc: 'student@quiz.com' },
-  ];
-
   return (
     <div className="ls-root">
 
       {/* ════════════════════════════════════
           FULLSCREEN BG VIDEO (behind everything)
       ════════════════════════════════════ */}
-      <video className="ls-bg-video" autoPlay loop muted playsInline>
-        <source src="/login-bg.mp4" type="video/mp4" />
-      </video>
-      <div className="ls-bg-overlay" />
+      
+      
 
       {/* ════════════════════════════════════
           STATUS MODAL
@@ -246,16 +173,14 @@ export default function Login() {
 
         {/* ── LEFT PANEL — lock animation video ── */}
         <div className="ls-left">
-          <video className="ls-lock-video" autoPlay loop muted playsInline>
-            <source src="/lock-animation.mp4" type="video/mp4" />
-          </video>
+          
           <div className="ls-left-content">
             <div className="ls-brand">
-              <span className="ls-brand-icon">☁️</span>
-              <span className="ls-brand-name">Cloud Quiz</span>
+              <span className="ls-brand-icon">CQ</span>
+              <span className="ls-brand-name">CloudQuiz</span>
             </div>
-            <h2 className="ls-left-title">Secure &amp; Smart<br />Learning Platform</h2>
-            <p className="ls-left-sub">Test your knowledge, track progress,<br />and grow every day.</p>
+            <h2 className="ls-left-title">A better way to learn.</h2>
+            <p className="ls-left-sub">Practice, review and build confidence.</p>
           </div>
         </div>
 
@@ -265,31 +190,9 @@ export default function Login() {
 
             {/* Header */}
             <div className="ls-form-header">
-              <h1 className="ls-form-title">Welcome Back 👋</h1>
-              <p className="ls-form-sub">Login to continue your Cloud Quiz journey</p>
+              <h1 className="ls-form-title">Sign in</h1>
+              <p className="ls-form-sub">Login to continue your CloudQuiz journey</p>
             </div>
-
-            {/* Demo buttons */}
-            <div className="ls-demo-box">
-              <p className="ls-demo-label">⚡ One-click demo login</p>
-              <div className="ls-demo-btns">
-                {DEMO_BUTTONS.map(({ role, label }) => (
-                  <button
-                    key={role}
-                    type="button"
-                    className={`ls-demo-btn${demoLoading === role ? ' ls-demo-btn--loading' : ''}`}
-                    onClick={() => handleDemoLogin(role)}
-                    disabled={demoLoading !== null}
-                  >
-                    {demoLoading === role ? <span className="ls-spinner" /> : label}
-                  </button>
-                ))}
-              </div>
-              <p className="ls-demo-note">Accounts created automatically on first use</p>
-            </div>
-
-            {/* Divider */}
-            <div className="ls-divider"><span>or sign in manually</span></div>
 
             {/* Email not verified banner */}
             {showResendVerify && (
@@ -302,7 +205,7 @@ export default function Login() {
             )}
 
             {/* Form */}
-            <form onSubmit={handleLogin} className="ls-form" noValidate>
+            <form onSubmit={handleLogin} className="ls-form">
               <div className="ls-field">
                 <span className="ls-field-icon">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
@@ -338,7 +241,7 @@ export default function Login() {
                 </button>
               </div>
 
-              <button type="submit" className="ls-submit-btn">
+              <button type="submit" className="ls-submit-btn" disabled={busy}>
                 Sign In →
               </button>
             </form>

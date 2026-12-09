@@ -85,3 +85,9 @@ export const updateQuestion = async (quizId, questionId, questionData) => {
   await updateDoc(doc(db, "quizzes", quizId, "questions", questionId), { ...questionData, updatedAt: Date.now() });
   return true;
 };
+
+// Query only the signed-in student's attempts, compatible with ownership rules.
+export const getStudentAttempts = async (studentId) => {
+  const snap = await getDocs(query(collection(db, "attempts"), where("studentId", "==", studentId)));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+};

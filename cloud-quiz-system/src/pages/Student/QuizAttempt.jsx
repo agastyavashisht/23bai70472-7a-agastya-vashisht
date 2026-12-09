@@ -41,6 +41,8 @@ export default function QuizAttempt() {
   const lastAlertTimeRef = useRef(0);
   const alertCooldown = 10000; // 10 seconds cooldown between alerts
   const [recentDetection, setRecentDetection] = useState(null); // Show recent detection without blocking
+  const submissionLock = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
   const hasAutoSubmittedRef = useRef(false); // Prevent multiple auto-submits
 
   // Adaptive difficulty tracking
@@ -304,6 +306,9 @@ export default function QuizAttempt() {
 
   /* ================= SUBMIT ================= */
   const handleSubmit = async () => {
+    if (submissionLock.current || !quizInfo || !questions.length) return;
+    submissionLock.current = true; setSubmitting(true);
+    try {
     let score = 0;
 
     let correctSure = 0;
@@ -379,6 +384,7 @@ export default function QuizAttempt() {
         quizTitle: quizInfo.title,
       }
     }), 800);
+    } catch (err) { submissionLock.current = false; setSubmitting(false); error('Could not submit quiz. Please retry.', 5000); console.error('Quiz submission failed:', err); }
   };
 
   if (loading) return (
@@ -402,6 +408,7 @@ export default function QuizAttempt() {
       <div className="dashboard-container">
 
         <h2>{quizInfo.title}</h2>
+        <div className="cq-attempt-progress"><span>{Object.keys(answers).length} of {questions.length} answered</span><progress value={Object.keys(answers).length} max={questions.length || 1} aria-label="Questions answered" /></div>
 
         <div className="quiz-info">
           <div className="info-card">
@@ -625,8 +632,8 @@ export default function QuizAttempt() {
           </div>
         ))}
 
-        <button onClick={handleSubmit} style={{ width: '100%', padding: '16px', fontSize: '16px' }}>
-          Submit Quiz
+        <button onClick={handleSubmit} disabled={submitting || !questions.length} style={{ width: '100%', padding: '16px', fontSize: '16px' }}>
+          {submitting ? 'Submitting…' : 'Submit quiz'}
         </button>
       </div>
     </>

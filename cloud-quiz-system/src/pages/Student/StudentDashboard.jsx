@@ -1,5 +1,5 @@
 import { useEffect, useState, useContext } from "react";
-import { getAllQuizzes, getQuizAttempts } from "../../services/quizService";
+import { getAllQuizzes, getStudentAttempts } from "../../services/quizService";
 import { getAllSubjects } from "../../services/subjectService";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
@@ -56,22 +56,24 @@ export default function StudentDashboard() {
   const [myAttempts, setMyAttempts] = useState([]);
   const [activeTab, setActiveTab]   = useState('home');
   const [loading, setLoading]       = useState(true);
+  const [loadError, setLoadError] = useState('');
   const navigate = useNavigate();
   const { currentUser } = useContext(AuthContext);
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { if (currentUser?.uid) loadData(); }, [currentUser?.uid]);
 
   const loadData = async () => {
-    setLoading(true);
+    setLoading(true); setLoadError('');
+    try {
     const [quizzesData, subjectsData, allAttempts] = await Promise.all([
       getAllQuizzes(),
       getAllSubjects().catch(() => []),
-      getQuizAttempts(),
+      getStudentAttempts(currentUser.uid),
     ]);
     setQuizzes(quizzesData);
     setSubjects(subjectsData);
     setMyAttempts(allAttempts.filter(a => a.studentId === currentUser.uid));
-    setLoading(false);
+    } catch { setLoadError('Could not load your workspace. Please try again.'); } finally { setLoading(false); }
   };
 
   const calculateStats = () => {
@@ -95,13 +97,13 @@ export default function StudentDashboard() {
   const doneQuizzes      = quizzes.filter(q => attemptedQuizIds.has(q.id));
 
   const TABS = [
-    { key: 'home',      label: '🏠 Home' },
-    { key: 'subjects',  label: '📚 Subjects' },
-    { key: 'tests',     label: `📝 Tests${pendingQuizzes.length ? ` (${pendingQuizzes.length})` : ''}` },
-    { key: 'analytics', label: '📊 Analytics' },
-    { key: 'goals',     label: '🎯 Goals' },
-    { key: 'groups',    label: '👥 Study Groups' },
-    { key: 'messages',  label: '💬 Ask Teacher' },
+    { key: 'home',      label: 'Overview' },
+    { key: 'subjects',  label: 'Subjects' },
+    { key: 'tests',     label: `Quizzes${pendingQuizzes.length ? ` (${pendingQuizzes.length})` : ''}` },
+    { key: 'analytics', label: 'Analytics' },
+    { key: 'goals',     label: 'Goals' },
+    { key: 'groups',    label: 'Study groups' },
+    { key: 'messages',  label: 'Ask teacher' },
   ];
 
   /* ── stat card helper ── */
@@ -118,7 +120,8 @@ export default function StudentDashboard() {
     <>
       <Navbar />
       <div className="dashboard-container">
-        <h2>👋 Student Dashboard</h2>
+        <h2>Learning workspace</h2>
+        {loadError && <div className="cq-error" role="alert">{loadError} <button onClick={loadData}>Retry</button></div>}
 
         <div className="tab-navigation">
           {TABS.map(tab => (
@@ -252,7 +255,7 @@ export default function StudentDashboard() {
                 <div className="card">
                   <h3>Recent Attempts</h3>
                   <div className="attempts-table">
-                    {myAttempts.sort((a, b) => b.submittedAt - a.submittedAt).slice(0, 10).map(attempt => {
+                    {[...myAttempts].sort((a, b) => b.submittedAt - a.submittedAt).slice(0, 10).map(attempt => {
                       const pct  = ((attempt.score / attempt.total) * 100).toFixed(1);
                       const quiz = quizzes.find(q => q.id === attempt.quizId);
                       return (
