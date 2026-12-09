@@ -54,6 +54,6 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`✅ Quiz AI Backend running on http://localhost:${PORT}`);
-  console.log(`   Gemini API: ${process.env.GEMINI_API_KEY ? '✓ configured' : '✗ missing GEMINI_API_KEY'}`);
+  console.log(`   Groq API: ${process.env.GROQ_API_KEY ? '✓ configured' : '✗ missing GROQ_API_KEY'}`);
   console.log(`   Firebase:   ${process.env.FIREBASE_PROJECT_ID ? '✓ configured' : '✗ missing FIREBASE_PROJECT_ID'}`);
 });

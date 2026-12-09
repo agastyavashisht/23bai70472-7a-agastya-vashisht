@@ -230,9 +230,9 @@ export default function AIQuizGenerator() {
 
       {/* ── Hero ── */}
       <div className="ai-gen-hero">
-        <div className="ai-gen-hero-icon">🤖</div>
+        <span className="cq-eyebrow">TEACHER TOOLS</span>
         <h1>AI Quiz Generator</h1>
-        <p>Paste your syllabus and let AI generate professional quiz questions in seconds</p>
+        <p>Generate draft questions from your syllabus, then review before publishing.</p>
         <Steps current={step} />
       </div>
 

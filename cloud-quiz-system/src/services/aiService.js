@@ -26,12 +26,13 @@ async function apiFetch(path, options = {}) {
     },
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
 
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    throw new Error(data?.error || `Request failed (${res.status})`);
   }
 
+  if (!data) throw new Error('Unexpected server response. Please retry.');
   return data;
 }
 
@@ -86,10 +87,11 @@ export async function rejectDraftQuestion(quizId, draftId) {
 /* ─────────────────────────────────────────────
    STUDENT: Ask AI tutor
 ───────────────────────────────────────────── */
-export async function askAITutor({ question, studentAnswer, correctAnswer, explanation, userQuery }) {
+export async function askAITutor({ question, studentAnswer, correctAnswer, explanation, userQuery, mode, history, signal }) {
   return apiFetch('/api/ai/tutor', {
     method: 'POST',
-    body: JSON.stringify({ question, studentAnswer, correctAnswer, explanation, userQuery }),
+    signal,
+    body: JSON.stringify({ question, studentAnswer, correctAnswer, explanation, userQuery, mode, history }),
   });
 }
 

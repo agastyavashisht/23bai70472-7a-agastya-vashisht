@@ -237,13 +237,13 @@ router.get('/drafts/:quizId', verifyToken, requireTeacher, async (req, res) => {
    Body: { question, studentAnswer, correctAnswer, explanation, userQuery }
 ============================================================ */
 router.post('/tutor', verifyToken, requireStudent, async (req, res) => {
-  const { question, studentAnswer, correctAnswer, explanation, userQuery } = req.body;
+  const { question, studentAnswer, correctAnswer, explanation, userQuery, mode, history } = req.body;
 
-  if (!userQuery || userQuery.trim().length < 3) {
+  if (typeof userQuery !== 'string' || !userQuery.trim() || userQuery.length > 2000) {
     return res.status(400).json({ error: 'Please enter a question' });
   }
 
-  if (!question) {
+  if (typeof question !== 'string' || !question.trim()) {
     return res.status(400).json({ error: 'Question context required' });
   }
 
@@ -253,23 +253,26 @@ router.post('/tutor', verifyToken, requireStudent, async (req, res) => {
       studentAnswer || 'Not answered',
       correctAnswer,
       explanation,
-      userQuery
+      userQuery.trim(),
+      mode,
+      history
     );
 
-    // Log tutor interaction to Firestore for analytics
-    await db.collection('tutor_interactions').add({
+    // Analytics are best effort, not a prerequisite for the reply.
+    db.collection('tutor_interactions').add({
       studentId: req.user.uid,
       question,
       userQuery,
       response,
       timestamp: Date.now(),
-    });
+    }).catch(err => console.warn('Tutor analytics write failed:', err.code || 'unknown'));
 
     res.json({ success: true, response });
 
   } catch (err) {
     console.error('Tutor error:', err);
-    res.status(500).json({ error: 'AI tutor unavailable. Please try again.' });
+    if (err.status === 429) return res.status(429).json({ error: 'Tutor is busy. Please retry shortly.' });
+    res.status(503).json({ error: 'AI tutor unavailable. Please try again.' });
   }
 });
 

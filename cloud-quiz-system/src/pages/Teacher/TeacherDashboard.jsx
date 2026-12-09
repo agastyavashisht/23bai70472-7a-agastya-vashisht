@@ -152,10 +152,10 @@ export default function TeacherDashboard() {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
       <Navbar />
 
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div className="cq-role-layout" style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
         {/* ── SIDEBAR ── */}
-        <aside style={{
+        <aside className="cq-side" style={{
           width: '220px', flexShrink: 0,
           background: '#0f172a',
           display: 'flex', flexDirection: 'column',
@@ -167,12 +167,12 @@ export default function TeacherDashboard() {
           <div style={{ padding: '12px 10px 16px', borderBottom: '1px solid #1e293b', marginBottom: '8px' }}>
             <div style={{
               width: '40px', height: '40px', borderRadius: '12px',
-              background: 'linear-gradient(135deg,#667eea,#764ba2)',
+              background: 'var(--cq-accent)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: '18px', marginBottom: '8px',
             }}>👨‍🏫</div>
             <div style={{ color: 'white', fontWeight: '700', fontSize: '13px' }}>Teacher</div>
-            <div style={{ color: '#64748b', fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div style={{ color: 'var(--cq-muted)', fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {currentUser?.email}
             </div>
           </div>
@@ -180,7 +180,7 @@ export default function TeacherDashboard() {
           {NAV_ITEMS.map(item => (
             <button
               key={item.key}
-              onClick={() => setActiveNav(item.key)}
+              onClick={() => setActiveNav(item.key)} aria-current={activeNav === item.key ? "page" : undefined}
               style={{
                 display: 'flex', alignItems: 'center', gap: '10px',
                 padding: '10px 12px', borderRadius: '10px',
@@ -194,7 +194,7 @@ export default function TeacherDashboard() {
               onMouseEnter={e => { if (activeNav !== item.key) e.currentTarget.style.background = '#1e293b'; }}
               onMouseLeave={e => { if (activeNav !== item.key) e.currentTarget.style.background = 'transparent'; }}
             >
-              <span style={{ fontSize: '16px' }}>{item.icon}</span>
+              <span className="cq-side-icon" aria-hidden="true">{item.label.slice(0,1)}</span>
               {item.label}
               {item.key === 'reports' && flaggedCount > 0 && (
                 <span style={{ marginLeft: 'auto', background: '#ef4444', color: 'white', borderRadius: '10px', padding: '1px 7px', fontSize: '11px', fontWeight: '700' }}>{flaggedCount}</span>
@@ -211,27 +211,27 @@ export default function TeacherDashboard() {
               onClick={() => navigate('/teacher/ai-generator')}
               style={{
                 width: '100%', padding: '12px',
-                background: 'linear-gradient(135deg,#667eea,#764ba2)',
+                background: 'var(--cq-accent)',
                 borderRadius: '12px', fontSize: '13px', fontWeight: '700',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
                 boxShadow: '0 4px 16px rgba(102,126,234,0.35)',
               }}
             >
-              🤖 AI Generator
+              Quiz generator
             </button>
           </div>
         </aside>
 
         {/* ── MAIN CONTENT ── */}
-        <main style={{ flex: 1, overflowY: 'auto', background: '#f8fafc' }}>
+        <main className="cq-role-main" style={{ flex: 1, overflowY: 'auto', background: 'var(--cq-bg)' }}>
 
           {/* ── OVERVIEW ── */}
           {activeNav === 'overview' && (
             <div style={{ padding: '28px' }}>
-              <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', marginBottom: '6px' }}>
-                Welcome back 👋
+              <h2 style={{ fontSize: '24px', fontWeight: '800', color: 'var(--cq-text)', marginBottom: '6px' }}>
+                Teaching workspace
               </h2>
-              <p style={{ color: '#64748b', marginBottom: '28px', fontSize: '14px' }}>
+              <p style={{ color: 'var(--cq-muted)', marginBottom: '28px', fontSize: '14px' }}>
                 {currentUser?.email}
               </p>
 
@@ -243,10 +243,10 @@ export default function TeacherDashboard() {
                   { label: 'Total Attempts',  value: attempts.length,                             icon: '👥', color: '#10b981' },
                   { label: 'Flagged',         value: flaggedCount,                                icon: '🚩', color: flaggedCount > 0 ? '#ef4444' : '#94a3b8' },
                 ].map((s, i) => (
-                  <div key={i} style={{ background: 'white', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+                  <div key={i} style={{ background: 'var(--cq-surface)', borderRadius: '10px', padding: '20px', border: '1px solid #e2e8f0', boxShadow: 'none' }}>
                     <div style={{ fontSize: '28px', marginBottom: '8px' }}>{s.icon}</div>
                     <div style={{ fontSize: '28px', fontWeight: '800', color: s.color, lineHeight: 1 }}>{s.value}</div>
-                    <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{s.label}</div>
+                    <div style={{ fontSize: '12px', color: 'var(--cq-muted)', marginTop: '4px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{s.label}</div>
                   </div>
                 ))}
               </div>
@@ -264,10 +264,10 @@ export default function TeacherDashboard() {
                     key={i}
                     onClick={a.action}
                     style={{
-                      background: 'white', borderRadius: '16px', padding: '20px',
+                      background: 'var(--cq-surface)', borderRadius: '10px', padding: '20px',
                       border: '1px solid #e2e8f0', cursor: 'pointer',
                       transition: 'all 0.2s ease',
-                      boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+                      boxShadow: 'none',
                     }}
                     onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.1)'; }}
                     onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 1px 4px rgba(0,0,0,0.04)'; }}
@@ -275,8 +275,8 @@ export default function TeacherDashboard() {
                     <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: a.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px', marginBottom: '12px' }}>
                       {a.icon}
                     </div>
-                    <div style={{ fontWeight: '700', fontSize: '14px', color: '#0f172a', marginBottom: '4px' }}>{a.label}</div>
-                    <div style={{ fontSize: '12px', color: '#94a3b8' }}>{a.desc}</div>
+                    <div style={{ fontWeight: '700', fontSize: '14px', color: 'var(--cq-text)', marginBottom: '4px' }}>{a.label}</div>
+                    <div style={{ fontSize: '12px', color: 'var(--cq-muted)' }}>{a.desc}</div>
                   </div>
                 ))}
               </div>
@@ -287,16 +287,16 @@ export default function TeacherDashboard() {
                   <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#374151', marginBottom: '14px' }}>Recent Quizzes</h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {quizzes.slice(0, 4).map(quiz => (
-                      <div key={quiz.id} style={{ background: 'white', borderRadius: '12px', padding: '14px 18px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                      <div key={quiz.id} style={{ background: 'var(--cq-surface)', borderRadius: '12px', padding: '14px 18px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                         <div>
-                          <div style={{ fontWeight: '600', fontSize: '14px', color: '#0f172a' }}>{quiz.title}</div>
-                          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
+                          <div style={{ fontWeight: '600', fontSize: '14px', color: 'var(--cq-text)' }}>{quiz.title}</div>
+                          <div style={{ fontSize: '12px', color: 'var(--cq-muted)', marginTop: '2px' }}>
                             {quiz.topic} · {quiz.duration} min {quiz.aiGenerated ? '· 🤖 AI' : ''}
                           </div>
                         </div>
                         <div style={{ display: 'flex', gap: '8px' }}>
-                          <button onClick={() => navigate(`/teacher/edit/${quiz.id}`)} style={{ background: '#f1f5f9', color: '#374151', padding: '6px 14px', fontSize: '12px', borderRadius: '8px' }}>Edit</button>
-                          <button onClick={() => navigate(`/teacher/analytics/${quiz.id}`)} style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', padding: '6px 14px', fontSize: '12px', borderRadius: '8px' }}>Analytics</button>
+                          <button onClick={() => navigate(`/teacher/edit/${quiz.id}`)} style={{ background: 'var(--cq-bg)', color: '#374151', padding: '6px 14px', fontSize: '12px', borderRadius: '8px' }}>Edit</button>
+                          <button onClick={() => navigate(`/teacher/analytics/${quiz.id}`)} style={{ background: 'var(--cq-accent)', padding: '6px 14px', fontSize: '12px', borderRadius: '8px' }}>Analytics</button>
                         </div>
                       </div>
                     ))}
@@ -313,7 +313,7 @@ export default function TeacherDashboard() {
           {activeNav === 'quizzes' && (
             <div style={{ padding: '28px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', margin: 0 }}>My Quizzes</h2>
+                <h2 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--cq-text)', margin: 0 }}>My Quizzes</h2>
                 <div style={{ display: 'flex', gap: '10px' }}>
                   {quizzes.length > 0 && (
                     <button
@@ -324,7 +324,7 @@ export default function TeacherDashboard() {
                       {deletingAll ? '⏳ Deleting…' : `🗑️ Delete All (${quizzes.length})`}
                     </button>
                   )}
-                  <button onClick={() => setActiveNav('create')} style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', borderRadius: '10px', padding: '10px 20px', fontSize: '13px', fontWeight: '700' }}>
+                  <button onClick={() => setActiveNav('create')} style={{ background: 'var(--cq-accent)', borderRadius: '10px', padding: '10px 20px', fontSize: '13px', fontWeight: '700' }}>
                     + Create Quiz
                   </button>
                 </div>
@@ -334,31 +334,31 @@ export default function TeacherDashboard() {
                   <SkeletonCard /><SkeletonCard /><SkeletonCard />
                 </div>
               ) : quizzes.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '60px', background: 'white', borderRadius: '20px', border: '2px dashed #e2e8f0' }}>
+                <div style={{ textAlign: 'center', padding: '60px', background: 'var(--cq-surface)', borderRadius: '10px', border: '2px dashed #e2e8f0' }}>
                   <div style={{ fontSize: '48px', marginBottom: '16px' }}>📝</div>
                   <h3 style={{ color: '#374151', marginBottom: '8px' }}>No quizzes yet</h3>
-                  <p style={{ color: '#94a3b8', fontSize: '14px', marginBottom: '20px' }}>Create your first quiz manually or use the AI generator</p>
+                  <p style={{ color: 'var(--cq-muted)', fontSize: '14px', marginBottom: '20px' }}>Create your first quiz manually or use the AI generator</p>
                   <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-                    <button onClick={() => setActiveNav('create')} style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', borderRadius: '10px', padding: '10px 20px' }}>Create Manually</button>
+                    <button onClick={() => setActiveNav('create')} style={{ background: 'var(--cq-accent)', borderRadius: '10px', padding: '10px 20px' }}>Create Manually</button>
                     <button onClick={() => navigate('/teacher/ai-generator')} style={{ background: 'linear-gradient(135deg,#10b981,#059669)', borderRadius: '10px', padding: '10px 20px' }}>🤖 AI Generator</button>
                   </div>
                 </div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: '16px' }}>
                   {quizzes.map(quiz => (
-                    <div key={quiz.id} style={{ background: 'white', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)', transition: 'all 0.2s ease' }}
+                    <div key={quiz.id} style={{ background: 'var(--cq-surface)', borderRadius: '10px', padding: '20px', border: '1px solid #e2e8f0', boxShadow: 'none', transition: 'all 0.2s ease' }}
                       onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.08)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
                       onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 1px 4px rgba(0,0,0,0.04)'; e.currentTarget.style.transform = 'none'; }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                        <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: '#0f172a', flex: 1 }}>{quiz.title}</h3>
+                        <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: 'var(--cq-text)', flex: 1 }}>{quiz.title}</h3>
                         {quiz.aiGenerated && <span style={{ background: '#ede9fe', color: '#7c3aed', fontSize: '11px', fontWeight: '700', padding: '3px 8px', borderRadius: '6px', flexShrink: 0, marginLeft: '8px' }}>🤖 AI</span>}
                       </div>
-                      <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>📚 {quiz.topic}</div>
-                      <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px' }}>⏱️ {quiz.duration} minutes{quiz.deadline ? ` · 📅 Due ${new Date(quiz.deadline).toLocaleDateString()}` : ''}</div>
+                      <div style={{ fontSize: '13px', color: 'var(--cq-muted)', marginBottom: '4px' }}>📚 {quiz.topic}</div>
+                      <div style={{ fontSize: '13px', color: 'var(--cq-muted)', marginBottom: '16px' }}>⏱️ {quiz.duration} minutes{quiz.deadline ? ` · 📅 Due ${new Date(quiz.deadline).toLocaleDateString()}` : ''}</div>
                       <div style={{ display: 'flex', gap: '8px' }}>
-                        <button onClick={() => navigate(`/teacher/edit/${quiz.id}`)} style={{ flex: 1, background: '#f1f5f9', color: '#374151', borderRadius: '8px', padding: '8px', fontSize: '12px', fontWeight: '600' }}>✏️ Edit</button>
-                        <button onClick={() => navigate(`/teacher/analytics/${quiz.id}`)} style={{ flex: 1, background: 'linear-gradient(135deg,#667eea,#764ba2)', borderRadius: '8px', padding: '8px', fontSize: '12px', fontWeight: '600' }}>📊 Analytics</button>
+                        <button onClick={() => navigate(`/teacher/edit/${quiz.id}`)} style={{ flex: 1, background: 'var(--cq-bg)', color: '#374151', borderRadius: '8px', padding: '8px', fontSize: '12px', fontWeight: '600' }}>✏️ Edit</button>
+                        <button onClick={() => navigate(`/teacher/analytics/${quiz.id}`)} style={{ flex: 1, background: 'var(--cq-accent)', borderRadius: '8px', padding: '8px', fontSize: '12px', fontWeight: '600' }}>📊 Analytics</button>
                       </div>
                     </div>
                   ))}
@@ -370,9 +370,9 @@ export default function TeacherDashboard() {
           {/* ── CREATE QUIZ ── */}
           {activeNav === 'create' && (
             <div style={{ padding: '28px', maxWidth: '700px' }}>
-              <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', marginBottom: '24px' }}>Create New Quiz</h2>
+              <h2 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--cq-text)', marginBottom: '24px' }}>Create New Quiz</h2>
 
-              <div style={{ background: 'white', borderRadius: '20px', padding: '28px', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
+              <div style={{ background: 'var(--cq-surface)', borderRadius: '10px', padding: '28px', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '20px', color: '#374151' }}>Quiz Details</h3>
                 <form onSubmit={handleCreateQuiz}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: '16px', marginBottom: '16px' }}>
@@ -398,17 +398,17 @@ export default function TeacherDashboard() {
                         style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1.5px solid #e2e8f0', fontSize: '14px', boxSizing: 'border-box' }} />
                     </div>
                   </div>
-                  <button type="submit" style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', borderRadius: '12px', padding: '12px 28px', fontWeight: '700', fontSize: '14px' }}>
+                  <button type="submit" style={{ background: 'var(--cq-accent)', borderRadius: '12px', padding: '12px 28px', fontWeight: '700', fontSize: '14px' }}>
                     Create Quiz
                   </button>
                 </form>
               </div>
 
               {quizzes.length > 0 && (
-                <div style={{ background: 'white', borderRadius: '20px', padding: '28px', border: '1px solid #e2e8f0' }}>
+                <div style={{ background: 'var(--cq-surface)', borderRadius: '10px', padding: '28px', border: '1px solid #e2e8f0' }}>
                   <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '20px', color: '#374151' }}>Add Questions</h3>
                   <select value={selectedQuiz} onChange={e => setSelectedQuiz(e.target.value)}
-                    style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1.5px solid #e2e8f0', fontSize: '14px', marginBottom: '16px', background: 'white' }}>
+                    style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1.5px solid #e2e8f0', fontSize: '14px', marginBottom: '16px', background: 'var(--cq-surface)' }}>
                     <option value="">-- Select a Quiz --</option>
                     {quizzes.map(q => <option key={q.id} value={q.id}>{q.title}</option>)}
                   </select>
@@ -440,8 +440,8 @@ export default function TeacherDashboard() {
           {activeNav === 'reports' && (
             <div style={{ padding: '28px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-                <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', margin: 0 }}>Student Reports</h2>
-                <button onClick={() => navigate('/teacher/reports')} style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', borderRadius: '10px', padding: '10px 20px', fontSize: '13px', fontWeight: '700' }}>
+                <h2 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--cq-text)', margin: 0 }}>Student Reports</h2>
+                <button onClick={() => navigate('/teacher/reports')} style={{ background: 'var(--cq-accent)', borderRadius: '10px', padding: '10px 20px', fontSize: '13px', fontWeight: '700' }}>
                   📊 Full Reports Page
                 </button>
               </div>
@@ -457,10 +457,10 @@ export default function TeacherDashboard() {
               )}
 
               {attempts.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '60px', background: 'white', borderRadius: '20px', border: '2px dashed #e2e8f0' }}>
+                <div style={{ textAlign: 'center', padding: '60px', background: 'var(--cq-surface)', borderRadius: '10px', border: '2px dashed #e2e8f0' }}>
                   <div style={{ fontSize: '48px', marginBottom: '12px' }}>📊</div>
                   <h3 style={{ color: '#374151' }}>No attempts yet</h3>
-                  <p style={{ color: '#94a3b8', fontSize: '14px' }}>Students haven't taken your quizzes yet</p>
+                  <p style={{ color: 'var(--cq-muted)', fontSize: '14px' }}>Students haven't taken your quizzes yet</p>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -468,24 +468,24 @@ export default function TeacherDashboard() {
                     const pct = ((attempt.score / attempt.total) * 100).toFixed(1);
                     const quiz = quizzes.find(q => q.id === attempt.quizId);
                     return (
-                      <div key={attempt.id} style={{ background: 'white', borderRadius: '14px', padding: '16px 20px', border: `1px solid ${attempt.suspiciousActivity ? '#fca5a5' : '#e2e8f0'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                      <div key={attempt.id} style={{ background: 'var(--cq-surface)', borderRadius: '14px', padding: '16px 20px', border: `1px solid ${attempt.suspiciousActivity ? '#fca5a5' : '#e2e8f0'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                         <div>
-                          <div style={{ fontWeight: '600', fontSize: '14px', color: '#0f172a' }}>{attempt.studentEmail || attempt.studentId?.slice(0, 8) + '…'}</div>
+                          <div style={{ fontWeight: '600', fontSize: '14px', color: 'var(--cq-text)' }}>{attempt.studentEmail || attempt.studentId?.slice(0, 8) + '…'}</div>
                           <div style={{ fontSize: '12px', color: '#667eea', marginTop: '2px' }}>{quiz?.title || 'Quiz'}</div>
-                          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>{new Date(attempt.submittedAt).toLocaleString()}</div>
+                          <div style={{ fontSize: '12px', color: 'var(--cq-muted)', marginTop: '2px' }}>{new Date(attempt.submittedAt).toLocaleString()}</div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                           {attempt.suspiciousActivity && <span style={{ background: '#fee2e2', color: '#dc2626', fontSize: '11px', fontWeight: '700', padding: '3px 8px', borderRadius: '8px' }}>🚩 Flagged</span>}
-                          <span style={{ padding: '4px 12px', borderRadius: '20px', fontSize: '13px', fontWeight: '700', background: pct >= 50 ? '#dcfce7' : '#fee2e2', color: pct >= 50 ? '#15803d' : '#dc2626' }}>
+                          <span style={{ padding: '4px 12px', borderRadius: '10px', fontSize: '13px', fontWeight: '700', background: pct >= 50 ? '#dcfce7' : '#fee2e2', color: pct >= 50 ? '#15803d' : '#dc2626' }}>
                             {attempt.score}/{attempt.total} ({pct}%)
                           </span>
-                          <button onClick={() => navigate(`/teacher/analytics/${attempt.quizId}`)} style={{ background: '#f1f5f9', color: '#374151', padding: '6px 12px', fontSize: '12px', borderRadius: '8px' }}>Details</button>
+                          <button onClick={() => navigate(`/teacher/analytics/${attempt.quizId}`)} style={{ background: 'var(--cq-bg)', color: '#374151', padding: '6px 12px', fontSize: '12px', borderRadius: '8px' }}>Details</button>
                         </div>
                       </div>
                     );
                   })}
                   {attempts.length > 10 && (
-                    <button onClick={() => navigate('/teacher/reports')} style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', borderRadius: '12px', padding: '12px', fontWeight: '700', fontSize: '14px' }}>
+                    <button onClick={() => navigate('/teacher/reports')} style={{ background: 'var(--cq-accent)', borderRadius: '12px', padding: '12px', fontWeight: '700', fontSize: '14px' }}>
                       View All {attempts.length} Attempts →
                     </button>
                   )}
@@ -498,38 +498,38 @@ export default function TeacherDashboard() {
           {activeNav === 'messages' && (
             <div style={{ display: 'flex', height: 'calc(100vh - 64px)', overflow: 'hidden' }}>
               {/* Student list */}
-              <div style={{ width: '260px', flexShrink: 0, borderRight: '1px solid #e2e8f0', background: 'white', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ width: '260px', flexShrink: 0, borderRight: '1px solid #e2e8f0', background: 'var(--cq-surface)', display: 'flex', flexDirection: 'column' }}>
                 <div style={{ padding: '20px 16px', borderBottom: '1px solid #e2e8f0' }}>
                   <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '700' }}>💬 Student Messages</h3>
                 </div>
                 <div style={{ flex: 1, overflowY: 'auto' }}>
                   {students.length === 0 ? (
-                    <div style={{ padding: '24px', textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>No messages yet</div>
+                    <div style={{ padding: '24px', textAlign: 'center', color: 'var(--cq-muted)', fontSize: '13px' }}>No messages yet</div>
                   ) : students.map(student => (
                     <div key={student.id} onClick={() => setSelectedStudent(student)}
                       style={{ padding: '14px 16px', cursor: 'pointer', borderBottom: '1px solid #f1f5f9', background: selectedStudent?.id === student.id ? '#ede9fe' : 'transparent', borderLeft: selectedStudent?.id === student.id ? '3px solid #667eea' : '3px solid transparent', transition: 'all 0.15s' }}
                     >
-                      <div style={{ fontWeight: '600', fontSize: '13px', color: '#0f172a', marginBottom: '2px' }}>{student.email}</div>
-                      <div style={{ fontSize: '11px', color: '#94a3b8' }}>Student</div>
+                      <div style={{ fontWeight: '600', fontSize: '13px', color: 'var(--cq-text)', marginBottom: '2px' }}>{student.email}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--cq-muted)' }}>Student</div>
                     </div>
                   ))}
                 </div>
               </div>
 
               {/* Chat */}
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#f8fafc' }}>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: 'var(--cq-bg)' }}>
                 {!selectedStudent ? (
-                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', color: '#94a3b8' }}>
+                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', color: 'var(--cq-muted)' }}>
                     <div style={{ fontSize: '48px', marginBottom: '12px' }}>💬</div>
                     <p>Select a student to view messages</p>
                   </div>
                 ) : (
                   <>
-                    <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', background: 'white' }}>
+                    <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', background: 'var(--cq-surface)' }}>
                       <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700' }}>{selectedStudent.email}</h3>
                     </div>
                     <div style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {chatMessages.length === 0 && <div style={{ textAlign: 'center', color: '#94a3b8', marginTop: '40px', fontSize: '14px' }}>No messages yet</div>}
+                      {chatMessages.length === 0 && <div style={{ textAlign: 'center', color: 'var(--cq-muted)', marginTop: '40px', fontSize: '14px' }}>No messages yet</div>}
                       {chatMessages.map(msg => (
                         <div key={msg.id} style={{ display: 'flex', justifyContent: msg.senderId === currentUser.uid ? 'flex-end' : 'flex-start' }}>
                           <div style={{ maxWidth: '75%', padding: '10px 14px', borderRadius: msg.senderId === currentUser.uid ? '16px 16px 4px 16px' : '16px 16px 16px 4px', background: msg.senderId === currentUser.uid ? 'linear-gradient(135deg,#667eea,#764ba2)' : 'white', color: msg.senderId === currentUser.uid ? 'white' : '#1e293b', fontSize: '14px', lineHeight: '1.5', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
@@ -539,9 +539,9 @@ export default function TeacherDashboard() {
                         </div>
                       ))}
                     </div>
-                    <form onSubmit={sendMessage} style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', background: 'white', display: 'flex', gap: '10px' }}>
+                    <form onSubmit={sendMessage} style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', background: 'var(--cq-surface)', display: 'flex', gap: '10px' }}>
                       <input value={newMessage} onChange={e => setNewMessage(e.target.value)} placeholder="Reply to student..." style={{ flex: 1, padding: '10px 14px', borderRadius: '10px', border: '1.5px solid #e2e8f0', fontSize: '14px' }} />
-                      <button type="submit" disabled={!newMessage.trim()} style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', borderRadius: '10px', padding: '10px 20px', fontWeight: '700', fontSize: '14px' }}>Send</button>
+                      <button type="submit" disabled={!newMessage.trim()} style={{ background: 'var(--cq-accent)', borderRadius: '10px', padding: '10px 20px', fontWeight: '700', fontSize: '14px' }}>Send</button>
                     </form>
                   </>
                 )}

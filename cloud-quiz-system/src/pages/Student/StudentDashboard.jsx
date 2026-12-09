@@ -1,5 +1,5 @@
 import { useEffect, useState, useContext } from "react";
-import { getAllQuizzes, getQuizAttempts } from "../../services/quizService";
+import { getAllQuizzes, getStudentAttempts } from "../../services/quizService";
 import { getAllSubjects } from "../../services/subjectService";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
@@ -11,12 +11,12 @@ import Goals from "./Goals";
 import StudentHome from "./StudentHome";
 
 const SUBJECT_GRADIENTS = [
-  'linear-gradient(135deg,#667eea,#764ba2)',
-  'linear-gradient(135deg,#10b981,#059669)',
-  'linear-gradient(135deg,#f59e0b,#d97706)',
-  'linear-gradient(135deg,#ef4444,#dc2626)',
-  'linear-gradient(135deg,#3b82f6,#2563eb)',
-  'linear-gradient(135deg,#ec4899,#db2777)',
+  'var(--cq-soft)',
+  'var(--cq-soft)',
+  'var(--cq-soft)',
+  'var(--cq-soft)',
+  'var(--cq-soft)',
+  'var(--cq-soft)',
 ];
 
 function PendingQuizCard({ quiz, onStart }) {
@@ -27,7 +27,7 @@ function PendingQuizCard({ quiz, onStart }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
         <h3 style={{ margin: 0, flex: 1 }}>{quiz.title}</h3>
         {isExpired
-          ? <span style={{ background: '#f1f5f9', color: '#64748b', borderRadius: '8px', padding: '2px 8px', fontSize: '11px', fontWeight: '700', flexShrink: 0, marginLeft: '8px' }}>EXPIRED</span>
+          ? <span style={{ background: '#f1f5f9', color: 'var(--cq-muted)', borderRadius: '8px', padding: '2px 8px', fontSize: '11px', fontWeight: '700', flexShrink: 0, marginLeft: '8px' }}>EXPIRED</span>
           : <span style={{ background: '#fee2e2', color: '#ef4444', borderRadius: '8px', padding: '2px 8px', fontSize: '11px', fontWeight: '700', flexShrink: 0, marginLeft: '8px' }}>NEW</span>
         }
       </div>
@@ -56,30 +56,33 @@ export default function StudentDashboard() {
   const [myAttempts, setMyAttempts] = useState([]);
   const [activeTab, setActiveTab]   = useState('home');
   const [loading, setLoading]       = useState(true);
+  const [loadError, setLoadError] = useState('');
   const navigate = useNavigate();
   const { currentUser } = useContext(AuthContext);
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { if (currentUser?.uid) loadData(); }, [currentUser?.uid]);
 
   const loadData = async () => {
-    setLoading(true);
+    setLoading(true); setLoadError('');
+    try {
     const [quizzesData, subjectsData, allAttempts] = await Promise.all([
       getAllQuizzes(),
       getAllSubjects().catch(() => []),
-      getQuizAttempts(),
+      getStudentAttempts(currentUser.uid),
     ]);
     setQuizzes(quizzesData);
     setSubjects(subjectsData);
     setMyAttempts(allAttempts.filter(a => a.studentId === currentUser.uid));
-    setLoading(false);
+    } catch { setLoadError('Could not load your workspace. Please try again.'); } finally { setLoading(false); }
   };
 
   const calculateStats = () => {
-    if (myAttempts.length === 0) return null;
-    const totalQuizzes  = myAttempts.length;
-    const avgScore      = myAttempts.reduce((s, a) => s + (a.score / a.total) * 100, 0) / totalQuizzes;
-    const bestScore     = Math.max(...myAttempts.map(a => (a.score / a.total) * 100));
-    const passedQuizzes = myAttempts.filter(a => (a.score / a.total) * 100 >= 50).length;
+    const validAttempts = myAttempts.filter(a => Number(a.total) > 0);
+    if (!validAttempts.length) return null;
+    const totalQuizzes  = validAttempts.length;
+    const avgScore      = validAttempts.reduce((s, a) => s + (a.score / a.total) * 100, 0) / totalQuizzes;
+    const bestScore     = Math.max(...validAttempts.map(a => (a.score / a.total) * 100));
+    const passedQuizzes = validAttempts.filter(a => (a.score / a.total) * 100 >= 50).length;
     return {
       totalQuizzes,
       avgScore: avgScore.toFixed(1),
@@ -95,22 +98,22 @@ export default function StudentDashboard() {
   const doneQuizzes      = quizzes.filter(q => attemptedQuizIds.has(q.id));
 
   const TABS = [
-    { key: 'home',      label: '🏠 Home' },
-    { key: 'subjects',  label: '📚 Subjects' },
-    { key: 'tests',     label: `📝 Tests${pendingQuizzes.length ? ` (${pendingQuizzes.length})` : ''}` },
-    { key: 'analytics', label: '📊 Analytics' },
-    { key: 'goals',     label: '🎯 Goals' },
-    { key: 'groups',    label: '👥 Study Groups' },
-    { key: 'messages',  label: '💬 Ask Teacher' },
+    { key: 'home',      label: 'Overview' },
+    { key: 'subjects',  label: 'Subjects' },
+    { key: 'tests',     label: `Quizzes${pendingQuizzes.length ? ` (${pendingQuizzes.length})` : ''}` },
+    { key: 'analytics', label: 'Analytics' },
+    { key: 'goals',     label: 'Goals' },
+    { key: 'groups',    label: 'Study groups' },
+    { key: 'messages',  label: 'Ask teacher' },
   ];
 
   /* ── stat card helper ── */
   const StatCard = ({ icon, label, value, color, sub }) => (
-    <div style={{ background: 'white', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+    <div style={{ background: 'var(--cq-surface)', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
       <div style={{ fontSize: '26px', marginBottom: '8px' }}>{icon}</div>
       <div style={{ fontSize: '28px', fontWeight: '800', color, lineHeight: 1 }}>{value}</div>
       <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</div>
-      {sub && <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>{sub}</div>}
+      {sub && <div style={{ fontSize: '12px', color: 'var(--cq-muted)', marginTop: '4px' }}>{sub}</div>}
     </div>
   );
 
@@ -118,7 +121,8 @@ export default function StudentDashboard() {
     <>
       <Navbar />
       <div className="dashboard-container">
-        <h2>👋 Student Dashboard</h2>
+        <h2>Learning workspace</h2>
+        {loadError && <div className="cq-error" role="alert">{loadError} <button onClick={loadData}>Retry</button></div>}
 
         <div className="tab-navigation">
           {TABS.map(tab => (
@@ -157,15 +161,15 @@ export default function StudentDashboard() {
                   const gradient = SUBJECT_GRADIENTS[subject.colorIndex % SUBJECT_GRADIENTS.length];
                   return (
                     <div key={subject.id} onClick={() => navigate(`/subject/${subject.id}`)}
-                      style={{ background: 'white', borderRadius: '20px', overflow: 'hidden', border: '1px solid #e2e8f0', cursor: 'pointer', transition: 'all 0.2s ease', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}
+                      style={{ background: 'var(--cq-surface)', borderRadius: '10px', overflow: 'hidden', border: '1px solid #e2e8f0', cursor: 'pointer', transition: 'all 0.2s ease', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}
                       onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 12px 32px rgba(0,0,0,0.12)'; }}
                       onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.05)'; }}
                     >
                       <div style={{ background: gradient, height: '80px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px' }}>📚</div>
                       <div style={{ padding: '18px' }}>
-                        <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: '700', color: '#0f172a' }}>{subject.name}</h3>
-                        {subject.description && <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#64748b', lineHeight: '1.5' }}>{subject.description}</p>}
-                        <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', background: '#f1f5f9', color: '#475569', fontWeight: '600' }}>View Syllabus →</span>
+                        <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: '700', color: 'var(--cq-text)' }}>{subject.name}</h3>
+                        {subject.description && <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--cq-muted)', lineHeight: '1.5' }}>{subject.description}</p>}
+                        <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '10px', background: '#f1f5f9', color: '#475569', fontWeight: '600' }}>View Syllabus →</span>
                       </div>
                     </div>
                   );
@@ -181,7 +185,7 @@ export default function StudentDashboard() {
             <div style={{ marginBottom: '32px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
                 <h3 style={{ margin: 0 }}>🔔 Pending Tests</h3>
-                {pendingQuizzes.length > 0 && <span style={{ background: '#ef4444', color: 'white', borderRadius: '20px', padding: '2px 10px', fontSize: '12px', fontWeight: '700' }}>{pendingQuizzes.length}</span>}
+                {pendingQuizzes.length > 0 && <span style={{ background: '#ef4444', color: 'white', borderRadius: '10px', padding: '2px 10px', fontSize: '12px', fontWeight: '700' }}>{pendingQuizzes.length}</span>}
               </div>
               {loading ? <SkeletonQuizGrid count={3} /> : pendingQuizzes.length === 0 ? (
                 <div style={{ padding: '32px', background: '#f0fdf4', borderRadius: '16px', textAlign: 'center', border: '1px solid #bbf7d0' }}>
@@ -252,7 +256,7 @@ export default function StudentDashboard() {
                 <div className="card">
                   <h3>Recent Attempts</h3>
                   <div className="attempts-table">
-                    {myAttempts.sort((a, b) => b.submittedAt - a.submittedAt).slice(0, 10).map(attempt => {
+                    {[...myAttempts].sort((a, b) => b.submittedAt - a.submittedAt).slice(0, 10).map(attempt => {
                       const pct  = ((attempt.score / attempt.total) * 100).toFixed(1);
                       const quiz = quizzes.find(q => q.id === attempt.quizId);
                       return (

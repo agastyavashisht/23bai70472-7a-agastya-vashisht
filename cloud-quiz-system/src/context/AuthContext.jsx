@@ -1,39 +1,23 @@
-import { createContext, useEffect, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "../firebase/firebase";
-
+import { createContext, useEffect, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { auth, db } from '../firebase/firebase';
 export const AuthContext = createContext();
-
 export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(null);
-  const [role, setRole] = useState(null);
-  const [approved, setApproved] = useState(null);
-  const [loading, setLoading] = useState(true);
-
+  const [state,setState] = useState({ currentUser:null, role:null, approved:null, loading:true });
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        const userDoc = await getDoc(doc(db, "users", user.uid));
-
-        setCurrentUser(user);
-        setRole(userDoc.data()?.role);
-        setApproved(userDoc.data()?.approved);
-      } else {
-        setCurrentUser(null);
-        setRole(null);
-        setApproved(null);
-      }
-
-      setLoading(false);
+    let stopProfile;
+    const stopAuth = onAuthStateChanged(auth,user=>{
+      stopProfile?.();
+      if(!user){setState({currentUser:null,role:null,approved:null,loading:false});return;}
+      setState({currentUser:user,role:null,approved:null,loading:true});
+      stopProfile=onSnapshot(doc(db,'users',user.uid),snap=>{
+        const profile=snap.data();
+        setState({currentUser:user,role:profile?.role||null,approved:profile?.approved===true,loading:false});
+      },()=>setState({currentUser:user,role:null,approved:false,loading:false}));
     });
-
-    return () => unsubscribe();
-  }, []);
-
-  return (
-    <AuthContext.Provider value={{ currentUser, role, approved }}>
-      {!loading && children}
-    </AuthContext.Provider>
-  );
+    return ()=>{stopAuth();stopProfile?.();};
+  },[]);
+  // Keep auth pages mounted during sign-in so their approval and verification flow can finish.
+  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }
