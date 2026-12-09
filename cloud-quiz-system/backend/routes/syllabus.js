@@ -103,7 +103,7 @@ router.post('/parse-document', verifyToken, requireTeacher, upload.single('file'
 async function extractTextFromImage(base64, mimeType) {
   // Use Groq's vision model to extract text from image
   const completion = await groq.chat.completions.create({
-    model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    model: 'qwen/qwen3.8-27b',
     messages: [
       {
         role: 'user',
@@ -156,7 +156,7 @@ Rules:
 - Return ONLY the JSON, no markdown`;
 
   const completion = await groq.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
+    model: 'openai/gpt-oss-120b',
     messages: [{ role: 'user', content: prompt }],
     temperature: 0.2,
     response_format: { type: 'json_object' },
