@@ -1,3 +1,5 @@
+import { FiEye, FiEyeOff } from "react-icons/fi";
+import CloudGuide from "../../components/CloudGuide";
 import { useState, useContext } from "react";
 import {
   signInWithEmailAndPassword,
@@ -10,7 +12,7 @@ import { auth, googleProvider, db } from "../../firebase/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
-import "../../styles/login-split.css";
+import "../../styles/login-sage.css";
 
 // Demo accounts config
 const DEMO_ACCOUNTS = {
@@ -192,48 +194,37 @@ export default function Login() {
     }
   };
 
+  const [visible, setVisible] = useState(false);
   const DEMO_BUTTONS = [
-    { role: 'admin',   label: '👨‍💼 Admin',   desc: 'admin@quiz.com' },
-    { role: 'teacher', label: '👨‍🏫 Teacher', desc: 'teacher@quiz.com' },
-    { role: 'student', label: '👨‍🎓 Student', desc: 'student@quiz.com' },
+    { role: 'admin',   label: 'Admin',   desc: 'admin@quiz.com' },
+    { role: 'teacher', label: 'Teacher', desc: 'teacher@quiz.com' },
+    { role: 'student', label: 'Student', desc: 'student@quiz.com' },
   ];
 
   return (
-    <div className="ls-root">
-
-      {/* ════════════════════════════════════
-          FULLSCREEN BG VIDEO (behind everything)
-      ════════════════════════════════════ */}
-      <video className="ls-bg-video" autoPlay loop muted playsInline>
-        <source src="/login-bg.mp4" type="video/mp4" />
-      </video>
-      <div className="ls-bg-overlay" />
-
-      {/* ════════════════════════════════════
-          STATUS MODAL
-      ════════════════════════════════════ */}
+    <div className="sage-root">
       {statusModal && (
-        <div className="ls-modal-backdrop" onClick={() => setStatusModal(null)}>
-          <div className="ls-modal" onClick={e => e.stopPropagation()}>
+        <div className="sage-modal-backdrop" onClick={() => setStatusModal(null)}>
+          <div className="sage-modal" onClick={e => e.stopPropagation()}>
             {statusModal.type === 'pending' && (<>
-              <div className="ls-modal-icon">⏳</div>
+              <div className="sage-modal-icon">⏳</div>
               <h3>Approval Pending</h3>
               <p>Your <strong>{statusModal.role}</strong> account is awaiting admin approval. Check back soon.</p>
-              <button className="ls-modal-btn-primary" onClick={() => setStatusModal(null)}>Got it</button>
+              <button className="sage-modal-btn-primary" onClick={() => setStatusModal(null)}>Got it</button>
             </>)}
             {statusModal.type === 'not_registered' && (<>
-              <div className="ls-modal-icon">🤔</div>
+              <div className="sage-modal-icon">🤔</div>
               <h3>Account Not Found</h3>
               <p>No account for <strong>{email}</strong>. Want to create one?</p>
-              <button className="ls-modal-btn-primary" onClick={() => { setStatusModal(null); navigate('/signup'); }}>✨ Create Account</button>
-              <button className="ls-modal-btn-ghost" onClick={() => setStatusModal(null)}>Try Again</button>
+              <button className="sage-modal-btn-primary" onClick={() => { setStatusModal(null); navigate('/signup'); }}>✨ Create Account</button>
+              <button className="sage-modal-btn-ghost" onClick={() => setStatusModal(null)}>Try Again</button>
             </>)}
             {statusModal.type === 'invalid' && (<>
-              <div className="ls-modal-icon">❌</div>
+              <div className="sage-modal-icon">❌</div>
               <h3>Wrong Credentials</h3>
               <p>Email or password is incorrect. Try again or reset your password.</p>
-              <button className="ls-modal-btn-primary" onClick={() => setStatusModal(null)}>Try Again</button>
-              <button className="ls-modal-btn-ghost" onClick={() => { setStatusModal(null); handleForgotPassword(); }}>🔑 Reset Password</button>
+              <button className="sage-modal-btn-primary" onClick={() => setStatusModal(null)}>Try Again</button>
+              <button className="sage-modal-btn-ghost" onClick={() => { setStatusModal(null); handleForgotPassword(); }}>🔑 Reset Password</button>
             </>)}
           </div>
         </div>
@@ -242,118 +233,98 @@ export default function Login() {
       {/* ════════════════════════════════════
           SPLIT CARD
       ════════════════════════════════════ */}
-      <div className="ls-card">
-
-        {/* ── LEFT PANEL — lock animation video ── */}
-        <div className="ls-left">
-          <video className="ls-lock-video" autoPlay loop muted playsInline>
-            <source src="/lock-animation.mp4" type="video/mp4" />
-          </video>
-          <div className="ls-left-content">
-            <div className="ls-brand">
-              <span className="ls-brand-icon">☁️</span>
-              <span className="ls-brand-name">Cloud Quiz</span>
-            </div>
-            <h2 className="ls-left-title">Secure &amp; Smart<br />Learning Platform</h2>
-            <p className="ls-left-sub">Test your knowledge, track progress,<br />and grow every day.</p>
-          </div>
-        </div>
-
-        {/* ── RIGHT PANEL — login form ── */}
-        <div className="ls-right">
-          <div className="ls-form-wrap">
+      <div className="sage-card">
+        <CloudGuide />
+        <div className="sage-right">
+          <div className="sage-form-wrap">
 
             {/* Header */}
-            <div className="ls-form-header">
-              <h1 className="ls-form-title">Welcome Back 👋</h1>
-              <p className="ls-form-sub">Login to continue your Cloud Quiz journey</p>
+            <div className="sage-form-header">
+              <h1 className="sage-form-title">Welcome back</h1>
             </div>
-
-            {/* Demo buttons */}
-            <div className="ls-demo-box">
-              <p className="ls-demo-label">⚡ One-click demo login</p>
-              <div className="ls-demo-btns">
-                {DEMO_BUTTONS.map(({ role, label }) => (
-                  <button
-                    key={role}
-                    type="button"
-                    className={`ls-demo-btn${demoLoading === role ? ' ls-demo-btn--loading' : ''}`}
-                    onClick={() => handleDemoLogin(role)}
-                    disabled={demoLoading !== null}
-                  >
-                    {demoLoading === role ? <span className="ls-spinner" /> : label}
-                  </button>
-                ))}
-              </div>
-              <p className="ls-demo-note">Accounts created automatically on first use</p>
-            </div>
-
-            {/* Divider */}
-            <div className="ls-divider"><span>or sign in manually</span></div>
 
             {/* Email not verified banner */}
             {showResendVerify && (
-              <div className="ls-warn-banner">
+              <div className="sage-warn-banner">
                 <p>📧 <strong>Email not verified.</strong> Check your inbox.</p>
-                <button type="button" onClick={handleResendVerification} className="ls-warn-btn">
+                <button type="button" onClick={handleResendVerification} className="sage-warn-btn">
                   🔄 Resend email
                 </button>
               </div>
             )}
 
             {/* Form */}
-            <form onSubmit={handleLogin} className="ls-form" noValidate>
-              <div className="ls-field">
-                <span className="ls-field-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                </span>
+            <form onSubmit={handleLogin} className="sage-form" noValidate>
+              <div className="sage-field">
                 <input
                   type="email"
+                  aria-label="Email address"
                   placeholder="Email address"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   required
                   autoComplete="email"
-                  className="ls-input"
+                  className="sage-input"
                 />
               </div>
-              <div className="ls-field">
-                <span className="ls-field-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                </span>
-                <input
-                  type="password"
+              <div className="sage-field">
+                <input data-secret=""
+                  type={visible ? "text" : "password"}
+                  aria-label="Password"
                   placeholder="Password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   required
                   autoComplete="current-password"
-                  className="ls-input"
+                  className="sage-input"
                 />
+                <button type="button" className="sage-eye-btn" aria-label={visible ? "Hide password" : "Show password"}
+                  onMouseDown={event => event.preventDefault()} onClick={() => setVisible(!visible)}>
+                  {visible ? <FiEyeOff /> : <FiEye />}
+                </button>
               </div>
 
-              <div className="ls-forgot-row">
-                <button type="button" className="ls-forgot" onClick={handleForgotPassword}>
+              <div className="sage-forgot-row">
+                <button type="button" className="sage-forgot" onClick={handleForgotPassword}>
                   Forgot password?
                 </button>
               </div>
 
-              <button type="submit" className="ls-submit-btn">
+              <button type="submit" className="sage-submit-btn">
                 Sign In →
               </button>
             </form>
 
             {/* Google */}
-            <button onClick={handleGoogleLogin} className="ls-google-btn">
+            <button onClick={handleGoogleLogin} className="sage-google-btn">
               <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" width="18" height="18" />
               Continue with Google
             </button>
 
             {/* Switch to signup */}
-            <p className="ls-switch">
+            <p className="sage-switch">
               Don't have an account?{' '}
-              <span onClick={() => navigate('/signup')} className="ls-switch-link">Sign Up</span>
+              <button type="button" onClick={() => navigate('/signup')} className="sage-switch-link">Sign Up</button>
             </p>
+
+            {/* Demo buttons */}
+            <div className="sage-demo-box">
+              <p className="sage-demo-label">Try a demo</p>
+              <div className="sage-demo-btns">
+                {DEMO_BUTTONS.map(({ role, label }) => (
+                  <button
+                    key={role}
+                    type="button"
+                    className={`sage-demo-btn${demoLoading === role ? ' sage-demo-btn--loading' : ''}`}
+                    onClick={() => handleDemoLogin(role)}
+                    disabled={demoLoading !== null}
+                  >
+                    {demoLoading === role ? <span className="sage-spinner" /> : label}
+                  </button>
+                ))}
+              </div>
+              <p className="sage-demo-note">Accounts created automatically on first use</p>
+            </div>
 
           </div>
         </div>

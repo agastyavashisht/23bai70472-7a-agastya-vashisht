@@ -1,0 +1,121 @@
+.sage-root {
+  min-height: 100svh;
+  padding: 150px 16px 42px;
+  display: grid;
+  place-items: center;
+  background: #dce6dc;
+  color: #223833;
+  line-height: 1.45;
+}
+.auth-brand, .sage-root .motion-control {
+  position: absolute;
+  top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.auth-brand { left: 4%; font-size: 21px; letter-spacing: -.7px; font-weight: 700; }
+.auth-brand svg { color: #22665b; font-size: 27px; stroke-width: 2.5; }
+.sage-root .motion-control { right: 4%; padding: 6px; font-size: 13px; }
+.sage-card {
+  width: min(100%, 394px);
+  background: #fffdf8;
+  border: 1px solid #c1cec4;
+  padding: 32px;
+  border-radius: 18px;
+  box-shadow: 0 6px 18px #233b3210;
+}
+.sage-right { position: relative; }
+.guide {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 150px;
+  height: 100px;
+  margin-top: -127px;
+  pointer-events: none;
+}
+.puff {
+  position: absolute;
+  bottom: 5px;
+  width: 100%;
+  height: 55px;
+  background: #fffdf8;
+  border-radius: 40px;
+  border: 2px solid #27413b;
+}
+.puff:before, .puff:after {
+  content: "";
+  position: absolute;
+  background: inherit;
+  border: 2px solid #27413b;
+  border-bottom: none;
+  border-radius: 70px 70px 0 0;
+}
+.puff:before { width: 68px; height: 40px; right: 24px; top: -34px; }
+.puff:after { width: 39px; height: 20px; left: 20px; top: -16px; transform: rotate(-20deg); }
+.cap { position: absolute; top: -33px; left: 20px; width: 36px; height: 15px; background: #20483f; transform: rotate(-19deg); z-index: 1; }
+.cap:before { content:"";position:absolute;top:-12px;left:-14px;background:#336c5d;width:64px;height:21px;clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%); }
+.cap:after { content:""; position:absolute; height:18px; border-left:3px solid #c88738; left:-10px; }
+.face { position: absolute; display:flex; gap: 10px; top: 9px; left: 50%; transform:translate(calc(-50% + var(--look-x,0px)),var(--look-y,0px)); transition: transform .14s; z-index:2; }
+.face i { width: 9px; height: 14px; background: #213830; border-radius: 50%; animation: blink 5s infinite; }
+.face b { width: 11px; height: 7px; margin-top: 11px; border: 2px solid #213830; border-top: 0; border-radius: 0 0 10px 10px; }
+@keyframes blink { 0%,94%,100% {transform:scaleY(1)} 97% {transform:scaleY(.06)} }
+.paw { position:absolute;bottom:-8px;width:30px;height:27px;background:#fffdf8;border:2px solid #27413b;border-radius:48%;transition:transform .32s cubic-bezier(.22,.8,.3,1.22);z-index:3; }
+.paw.left {left:18px; --reach:24px}
+.paw.right {right:18px; --reach:-24px}
+.sage-card:has(input[data-secret]:focus, input[data-secret][type=text]:not(:placeholder-shown)) .paw {transform:translate(var(--reach),-36px) scale(1.17)}
+.sage-card:has(input[data-secret]:focus, input[data-secret][type=text]:not(:placeholder-shown)) .face {transform:translateX(-50%)}
+.paused .face {transform:translateX(-50%)}
+.paused .face i { animation:none }
+.paused .paw, .paused .face { transition:none }
+.sage-form-title { text-align:center; font-size:26px; letter-spacing:-.8px; margin:0 0 18px; color:#203730 }
+.sage-form-sub, .sage-switch, .sage-demo-note { text-align:center; color:#53655f; font-size:13px; margin:12px 0 }
+.sage-root button { background:transparent; box-shadow:none; border:0; padding:0; color:#236559; font-size:13px; font-weight:600; transform:none; }
+.sage-root button:hover { color:#123e34; background:#e4eee7; box-shadow:none; transform:none; }
+.sage-root button:focus-visible { outline:2px solid #236559; outline-offset:3px }
+.sage-root .sage-field { position:relative; margin:0 0 12px }
+.sage-root .sage-input {
+  width:100%; height:43px; padding:0 38px 0 14px; margin:0;
+  background:#fff; color:#203730; border:1px solid #c8d1c9; font-size:14px; border-radius:8px;
+}
+.sage-root .sage-input:focus { border-color:#246457!important; background:#fff!important; box-shadow:0 0 0 3px #24645718!important }
+.sage-root .sage-input::placeholder { color:#687772 }
+.sage-field-icon { display:none }
+.sage-root .sage-eye-btn { position:absolute; right:0; top:0; height:100%; width:40px; display:grid; place-items:center }
+.sage-eye-btn svg { width:17px; height:17px }
+.sage-forgot-row { text-align:right; margin:-4px 0 13px }
+.sage-root :is(.sage-submit-btn,.sage-google-btn,.sage-modal-btn-primary,.sage-modal-btn-ghost) {
+  display:flex; gap:9px; align-items:center; justify-content:center; width:100%; min-height:42px;
+  border:1px solid #c8d1c9; border-radius:8px; margin-top:11px; font-size:14px;
+}
+.sage-root :is(.sage-submit-btn,.sage-modal-btn-primary) { background:#245e52; color:white; border:none }
+.sage-root :is(.sage-submit-btn,.sage-modal-btn-primary):hover { background:#18463c; color:white }
+.sage-demo-box { border-top:1px solid #dce2da; margin-top:18px; padding-top:16px; text-align:center }
+.sage-demo-label { font-size:12px; color:#586963; margin-bottom:8px }
+.sage-demo-btns, .sage-role-row, .sage-pw-bars { display:flex; gap:6px }
+.sage-root :is(.sage-demo-btn,.sage-role-btn) { flex:1; padding:7px; border:1px solid #ced8d1; border-radius:7px }
+.sage-demo-note,.sage-role-desc { display:block; font-size:11px; font-weight:400; margin:8px 0 0 }
+.sage-role-row,.sage-pw-strength,.sage-verify-steps { margin-bottom:16px }
+.sage-role-btn[aria-pressed=true] { background:#dfede6; border-color:#236559 }
+.sage-pw-bar { height:4px; flex:1 }
+.sage-verify-step { display:flex; gap:10px; text-align:left; margin:10px 0 }
+.sage-warn-banner { padding:12px; background:#fff0cd; margin-bottom:14px; font-size:13px }
+.sage-modal-backdrop { position:fixed; inset:0; display:grid; place-items:center; background:#142f2877; z-index:1000 }
+.sage-modal { width:min(90%,390px); background:#fffdf8; text-align:center; border-radius:16px; padding:28px }
+.sage-spinner { display:inline-block; width:15px; height:15px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; animation:sage-spin .8s linear infinite }
+@keyframes sage-spin { to { transform:rotate(360deg) } }
+@media(max-width:500px) { .sage-card {padding:28px 21px} .sage-root .sage-input {font-size:16px} }
+@media(max-height:760px) and (min-width:550px) { .sage-root {padding:119px 12px 20px} }
+
+.sage-root form { gap: 0; }
+.sage-root button { width: auto; }
+.sage-root .sage-card .sage-eye-btn { width: 40px; }
+.sage-root .sage-card :is(.sage-submit-btn,.sage-google-btn) { width: 100%; }
+.puff:after { left: 20px; width: 44px; top: -15px; height: 18px; }
+.puff:before { right: 27px; }
+.face { background: #fffdf8; }
+.puff:before { height: 34px; }
+.puff:after { clip-path: inset(0 0 4px 0); }
+.sage-root .sage-forgot { margin: 0; }
+.sage-root .sage-switch-link { display:inline; }
