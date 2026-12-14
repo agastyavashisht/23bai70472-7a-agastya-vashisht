@@ -20,7 +20,7 @@ export function Field({label,type="text",onChange,...props}) {
   </div>
 }
 
-function Mascot({cover,joy,paused}) {
+function Mascot({cover,joy,paused,light}) {
   const canvas=useRef(null);
   const handPosition=useRef(0);
   useEffect(()=>{
@@ -46,7 +46,7 @@ function Mascot({cover,joy,paused}) {
       c.bezierCurveTo(-6,-23,4,-22,6,-15)
       c.bezierCurveTo(15,-21,20,-7,17,3)
       c.bezierCurveTo(15,22,-15,22,-17,2)
-      c.fillStyle=grad(-12,18,'white','#c4d9cf');c.fill()
+      c.fillStyle=grad(-12,18,'white',light ? '#c4d9cf' : '#c4d5f2');c.fill()
       c.restore()
     }
     function draw(t){
@@ -59,20 +59,20 @@ function Mascot({cover,joy,paused}) {
       c.bezierCurveTo(104,12,155,29,158,63)
       c.bezierCurveTo(207,56,212,122,168,123)
       c.bezierCurveTo(146,130,74,129,53,123)
-      const fill=grad(54,130,'#ffffff','#c1d8cc')
+      const fill=grad(54,130,'#ffffff',light ? '#c1d8cc' : '#bfcef0')
       fill.addColorStop(.56,'#fafbf5');c.fillStyle=fill;c.fill()
       c.save();c.translate(79,33);c.rotate(-.29+.04*x)
-      c.fillStyle='#17392f';c.beginPath();c.roundRect(-24,-1,48,18,5);c.fill()
+      c.fillStyle=light ? '#17392f' : '#172c4c';c.beginPath();c.roundRect(-24,-1,48,18,5);c.fill()
       c.beginPath();c.moveTo(-43,0);c.lineTo(0,-16);c.lineTo(43,0);c.lineTo(0,13);c.closePath()
-      c.fillStyle='#286154';c.fill();line('#558876',1)
+      c.fillStyle=light ? '#286154' : '#284e85';c.fill();line(light ? '#558876' : '#82a8df',1)
       c.beginPath();c.moveTo(0,0);c.lineTo(-34,2);c.lineTo(-39,20);line('#ffcc69',2)
       oval(0,0,4,2,'#ffdb8c');oval(-39,23,3,6,'#ffce68');c.restore()
       c.save();c.translate(110+x*6*(1-hide),85+y*4*(1-hide))
       for(const side of [-1,1]){
         oval(side*34,10,8,4,'#ffadbdad')
         const a=side*21
-        if(joy||hide>.62||t%4.4>4.24){
-          c.beginPath();c.moveTo(a-6,0);c.quadraticCurveTo(a,joy?-9:6,a+6,0);line('#203630',3)
+        if(hide>.62){
+          c.beginPath();c.moveTo(a-6,0);c.quadraticCurveTo(a,6,a+6,0);line('#203630',3)
         }else{
           oval(a,0,7.7,10,'#284039');oval(a+x*2,y*3,5,6.5,'#142d29')
           oval(a+x*2-1.6,y*3-3,2.2,2.2,'white')
@@ -111,7 +111,7 @@ function Mascot({cover,joy,paused}) {
       window.removeEventListener("pointermove",follow);
       window.removeEventListener("input",read);
     };
-  },[cover,joy,paused]);
+  },[cover,joy,paused,light]);
   return <canvas ref={canvas} width="660" height="474" aria-label="CloudQuiz cloud mascot"/>;
 }
 
@@ -119,17 +119,23 @@ export default function AuthLayout({children,title,subtitle,signup,verified,busy
   const [light,setLight]=useState(()=>localStorage.getItem("cloudQuizAuthTheme")!=="dark");
   const [paused,setPaused]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [field,setField]=useState("");
-  const [exposed,setExposed]=useState(false);
-  const panel=useRef(null);
-  useEffect(()=>{
-    const node=panel.current;
-    const update=()=>setExposed(!!node.querySelector("input[data-secret][type=text]:not(:placeholder-shown)"));
-    const observer=new MutationObserver(update);
-    observer.observe(node,{subtree:true,attributes:true,attributeFilter:["type","value"]});
-    node.addEventListener("input",update);
-    return ()=>{observer.disconnect();node.removeEventListener("input",update)};
-  },[]);
-  const cover=field==="secret" || exposed;
+  const [cover, setCover] = useState(false);
+  const revealTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(revealTimer.current), []);
+
+  function stopTyping() {
+    clearTimeout(revealTimer.current);
+    setCover(false);
+  }
+
+  function handleInput(event) {
+    if (!event.target.matches("input[data-secret]")) return;
+    clearTimeout(revealTimer.current);
+    setCover(true);
+    revealTimer.current = setTimeout(() => setCover(false), 800);
+  }
+
   let message=signup?"Let’s get you set up!":"Ready when you are!";
   if(field==="name")message="Nice to meet you!";
   if(field==="email")message="I’m following along!";
@@ -155,14 +161,14 @@ export default function AuthLayout({children,title,subtitle,signup,verified,busy
           <p>Teachers can turn a syllabus into a quiz. Students can take timed exams and review their results.</p>
         </div>
         <div className="cq-art">
-          <Mascot cover={cover} joy={verified} paused={paused}/>
+          <Mascot cover={cover} joy={verified} paused={paused} light={light}/>
           <span>{message}</span>
         </div>
         <div className="cq-features"><span><FiCpu/>AI quiz generator</span><span><FiClock/>Timed exams</span><span><FiBarChart2/>Score reports</span></div>
       </section>
-      <section className="cq-panel" ref={panel}
+      <section className="cq-panel" onInput={handleInput}
         onFocus={event=>setField(event.target.dataset.secret?"secret":event.target.autocomplete)}
-        onBlur={()=>setField("")}>
+        onBlur={() => { stopTyping(); setField(""); }}>
         <div><h2>{title}</h2><p>{subtitle}</p></div>
         {children}
       </section>

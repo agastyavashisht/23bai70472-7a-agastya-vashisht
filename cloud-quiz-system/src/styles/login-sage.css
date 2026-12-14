@@ -1,11 +1,13 @@
 .cq {
-  --bg:#15241f; --card:#20342e; --input:#182b25; --text:#f6f6ee;
-  --muted:#becfc6; --line:#465f54; --accent:#a6dbbc; --link:#acdabb;
-  --grid:#badccb09; --glow:#95c6a815; --shine:#c9ab7409;
-  --button:#bfdfc9; --button-text:#173b32;
+  color-scheme: dark;
+  --bg:#08090c; --card:#11141a; --input:#0b0d12; --text:#f5f7fa;
+  --muted:#adb6c6; --line:#303642; --accent:#92baff; --link:#91baff;
+  --grid:#799ee20a; --glow:#3462b613; --shine:#19376b0c;
+  --button:#3566ce; --button-text:#fff;
   min-height:100svh; color:var(--text); background:var(--bg); font:15px/1.45 Inter,"Segoe UI",sans-serif;
 }
 .cq-light {
+  color-scheme: light;
   --bg:#e4ede3; --card:#fffdf8; --input:#fffefa; --text:#1d352f;
   --muted:#51685e; --line:#c6d4ca; --accent:#236154; --link:#276858;
   --grid:#335f4810; --glow:#739c7815; --shine:#fff5dc77;
