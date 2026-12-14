@@ -1,0 +1,237 @@
+import { useContext, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { signOut } from "firebase/auth";
+import {
+  FiCloud,
+  FiCheck,
+  FiGrid,
+  FiBookOpen,
+  FiFileText,
+  FiTarget,
+  FiUsers,
+  FiMessageSquare,
+  FiBarChart2,
+  FiLogOut,
+  FiMoon,
+  FiSun,
+  FiMenu,
+  FiX,
+  FiArrowUpRight,
+  FiClock,
+  FiVideo,
+  FiCalendar,
+} from "react-icons/fi";
+import { AuthContext } from "../../context/AuthContext";
+import { ToastContext } from "../../context/ToastContext";
+import { auth } from "../../firebase/firebase";
+import "../../styles/student.css";
+
+export const sections = {
+  home: ["Overview", FiGrid],
+  tests: ["Exams", FiFileText],
+  subjects: ["Subjects", FiBookOpen],
+  analytics: ["Progress", FiBarChart2],
+  goals: ["Goals", FiTarget],
+  groups: ["Study groups", FiUsers],
+  messages: ["Ask a teacher", FiMessageSquare],
+};
+
+export function date(value, options = { day: "numeric", month: "short", year: "numeric" }) {
+  const d = new Date(value?.toMillis?.() ?? value);
+  return isNaN(d) ? "—" : d.toLocaleString("en-GB", options);
+}
+
+export function at(value) {
+  return Number(value?.toMillis?.() ?? value) || Date.parse(value) || 0;
+}
+
+export function useStudentTheme() {
+  const [dark, setDark] = useState(() => localStorage.getItem("cloudQuizAuthTheme") === "dark");
+  function toggle() {
+    localStorage.setItem("cloudQuizAuthTheme", dark ? "light" : "dark");
+    setDark(!dark);
+  }
+  return [dark, toggle];
+}
+
+export default function Workspace({ active, title, children, count }) {
+  const { currentUser } = useContext(AuthContext);
+  const { error } = useContext(ToastContext);
+  const navigate = useNavigate();
+  const [dark, toggle] = useStudentTheme();
+  const [open, setOpen] = useState(false);
+  const name = currentUser.displayName || currentUser.email?.split("@")[0] || "Student";
+  async function leave() {
+    try {
+      await signOut(auth);
+      navigate("/", { replace: true });
+    } catch {
+      error("Could not sign out. Please try again.");
+    }
+  }
+  return (
+    <div
+      className={dark ? "student night" : "student"}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
+      <aside className={open ? "expanded" : ""}>
+        <div className="spread">
+          <Link className="wordmark" to="/student">
+            <FiCloud />
+            <FiCheck />
+            CloudQuiz
+          </Link>
+          <button
+            className="mobile"
+            aria-label="Toggle menu"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <FiX /> : <FiMenu />}
+          </button>
+        </div>
+        <nav aria-label="Student">
+          {Object.entries(sections).map(([key, [label, Icon]]) => (
+            <div key={key}>
+              {key === "groups" && <small>Community</small>}
+              <Link
+                aria-current={active === key ? "page" : undefined}
+                onClick={() => setOpen(false)}
+                to={key === "home" ? "/student" : "/student?tab=" + key}
+              >
+                <Icon />
+                {label}
+                {key === "tests" && count > 0 && <b>{count}</b>}
+              </Link>
+            </div>
+          ))}
+        </nav>
+        <div className="account">
+          <button onClick={toggle}>
+            {dark ? <FiSun /> : <FiMoon />}
+            {dark ? "Light" : "Dark"} mode
+          </button>
+          <button onClick={leave}>
+            <FiLogOut />
+            Sign out
+          </button>
+          <div className="row">
+            <b className="initial">{name[0].toUpperCase()}</b>
+            <div>
+              <strong>{name}</strong>
+              <p>Student</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main>
+        <header className="spread">
+          <h1>{title || sections[active][0]}</h1>
+          <span className="row">
+            <FiCalendar />
+            {date(Date.now(), { weekday: "short", month: "short", day: "numeric" })}
+          </span>
+        </header>
+        {children}
+      </main>
+    </div>
+  );
+}
+
+export function ExamButton({ quiz, label = "View exam", primary = false }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const expired = quiz.deadline && at(quiz.deadline) <= Date.now();
+  if (expired) return <span className="quiet">Closed</span>;
+  return (
+    <>
+      <button className={primary ? "solid" : "link"} onClick={() => setOpen(true)}>
+        {label}
+        <FiArrowUpRight />
+      </button>
+      {open && (
+        <Review quiz={quiz} close={() => setOpen(false)} start={() => navigate("/quiz/" + quiz.id)} />
+      )}
+    </>
+  );
+}
+
+function Review({ quiz, close, start }) {
+  return (
+    <dialog
+      className="review"
+      ref={(node) => {
+        if (node && !node.open) node.showModal();
+      }}
+      onCancel={close}
+    >
+      <div className="spread">
+        <small>Before you start</small>
+        <button aria-label="Close" onClick={close}>
+          <FiX />
+        </button>
+      </div>
+      <h2>{quiz.title}</h2>
+      <p className="row">
+        <FiClock />
+        {quiz.duration} minutes · The timer starts when you enter.
+      </p>
+      {quiz.deadline && (
+        <p>Deadline: {date(quiz.deadline, { dateStyle: "medium", timeStyle: "short" })}</p>
+      )}
+      <p className="row">
+        <FiVideo />
+        Allow camera access for exam monitoring.
+      </p>
+      <p>
+        Stay on the exam tab. Leaving the page may cause you to lose your answers. The exam submits
+        automatically when time runs out.
+      </p>
+      <div className="spread">
+        <button onClick={close}>Go back</button>
+        <button className="solid" onClick={start}>
+          Start exam
+        </button>
+      </div>
+    </dialog>
+  );
+}
+export function Exams({ items, completed = false }) {
+  return items.map((q) => (
+    <div className="line" key={q.id}>
+      <div className="initial">
+        {q.deadline ? (
+          <div>
+            {date(q.deadline, { month: "short" })}
+            <strong>{date(q.deadline, { day: "numeric" })}</strong>
+          </div>
+        ) : (
+          <FiFileText />
+        )}
+      </div>
+      <div className="grow">
+        <h3>{q.title}</h3>
+        <p>
+          {[
+            q.topic !== q.title ? q.topic : null,
+            q.duration + " min",
+            q.aiGenerated ? "AI generated" : "",
+            q.deadline
+              ? "Due " + date(q.deadline, { dateStyle: "medium", timeStyle: "short" })
+              : "No deadline",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        {q.attempt && (
+          <p>
+            Latest score: {q.attempt.score}/{q.attempt.total}
+          </p>
+        )}
+      </div>
+      <ExamButton quiz={q} label={completed ? "Retake" : "View exam"} />
+    </div>
+  ));
+}

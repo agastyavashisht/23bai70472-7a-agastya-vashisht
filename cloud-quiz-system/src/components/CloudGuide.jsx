@@ -20,7 +20,7 @@ export function Field({label,type="text",onChange,...props}) {
   </div>
 }
 
-function Mascot({cover,joy,paused,light}) {
+export function Mascot({cover,joy,paused,light}) {
   const canvas=useRef(null);
   const handPosition=useRef(0);
   useEffect(()=>{

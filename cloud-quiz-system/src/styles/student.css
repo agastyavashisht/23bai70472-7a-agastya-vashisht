@@ -1,0 +1,817 @@
+.student {
+  --page: #f5f6f0;
+  --side: #edf1e8;
+  --paper: #fffef9;
+  --ink: #1b342e;
+  --muted: #576b63;
+  --line: #d9e2d9;
+  --primary: #245e51;
+  --on: #fff;
+  --tint: #daeadf;
+  --soft: #ebf3e9;
+  --alert: #a13a2b;
+  display: grid;
+  grid-template-columns: 222px minmax(0, 1fr);
+  min-height: 100svh;
+  background: var(--page);
+  color: var(--ink);
+  font:
+    14px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  color-scheme: light;
+  overflow-wrap: anywhere;
+}
+.student.night {
+  --page: #08090c;
+  --paper: #12151b;
+  --side: #0e1117;
+  --ink: #f4f6fa;
+  --muted: #afbacc;
+  --line: #2b3443;
+  --primary: #9fc3ff;
+  --on: #08162d;
+  --tint: #172740;
+  --soft: #1a2230;
+  --alert: #ffa696;
+  color-scheme: dark;
+}
+.student :is(h1, h2, h3, p, form, fieldset) {
+  margin: 0;
+  min-width: 0;
+}
+.student h1,
+.student .next h2,
+.student .score {
+  font:
+    normal clamp(32px, 3vw, 46px)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+.student h2 {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  font-weight: 650;
+}
+.student h3,
+.student strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.student :is(p, .quiet, .score span, header span, .paper > .spread:last-child) {
+  font:
+    normal 13px/1.6 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: normal;
+  color: var(--muted);
+}
+.student small,
+.student nav small {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+.student :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  border: none;
+  font:
+    600 13px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  text-decoration: none;
+  color: var(--primary);
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin: 0;
+  width: auto;
+  transition: background 0.16s;
+}
+.student :is(button, a):hover:not(:disabled) {
+  background: var(--soft);
+  color: var(--ink);
+  transform: none;
+  box-shadow: none;
+}
+.student :is(button, a):focus-visible,
+.student summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.student button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.student svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+}
+.student :is(.row, .spread, .line, .details, .person, .compose, .examtop) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.student :is(.row, .spread, .details) {
+  flex-wrap: wrap;
+}
+.student .spread,
+.student .examtop {
+  justify-content: space-between;
+}
+.student .grow {
+  flex: 1;
+  min-width: 0;
+}
+.student aside {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100svh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 15px;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+}
+.student .wordmark {
+  font-size: 21px;
+  letter-spacing: -0.8px;
+  color: var(--ink);
+  position: relative;
+  padding: 4px 9px;
+}
+.student .wordmark svg {
+  width: 33px;
+  height: 33px;
+  color: var(--primary);
+}
+.student .wordmark svg + svg {
+  position: absolute;
+  left: 18px;
+  top: 15px;
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.student .mobile {
+  display: none;
+}
+.student nav {
+  margin: 36px 0;
+}
+.student nav small {
+  display: block;
+  margin: 28px 12px 10px;
+  color: var(--muted);
+}
+.student nav a,
+.student .account button,
+.student .person {
+  justify-content: flex-start;
+  gap: 13px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 12px;
+  width: 100%;
+  margin: 2px 0;
+}
+.student nav a b {
+  margin-left: auto;
+  font-size: 12px;
+}
+.student nav [aria-current="page"],
+.student [aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--primary);
+  font-weight: 600;
+}
+.student .account {
+  margin-top: auto;
+}
+.student .account .row {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding: 20px 5px 0;
+  flex-wrap: nowrap;
+}
+.student .account strong {
+  text-transform: capitalize;
+}
+.student main {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 36px clamp(24px, 4vw, 64px) 65px;
+}
+.student .next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 18px;
+  padding: 26px 34px;
+  background-color: var(--tint);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--primary) 12%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 18px 18px;
+}
+.student .next h2 {
+  margin: 9px 0 13px;
+}
+.student .next .buddy {
+  padding: 0;
+  width: 27%;
+  max-width: 240px;
+  flex: none;
+  margin-right: 4%;
+}
+.student .next .buddy:hover {
+  background: none;
+}
+.student .buddy canvas {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 8px #092b3515);
+}
+.student .details {
+  gap: 20px;
+  color: var(--ink);
+  margin-bottom: 22px;
+}
+.student .details span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+}
+.student .solid,
+.student .solid:hover:not(:disabled) {
+  background: var(--primary);
+  color: var(--on);
+  padding: 11px 17px;
+}
+.student .solid:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.student .columns,
+.student .inbox,
+.student .tiles {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+}
+.student .inbox {
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr);
+}
+.student .tiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 15px;
+}
+.student .tiles > .row {
+  margin-top: 15px;
+  flex-wrap: nowrap;
+}
+.student .paper,
+.student .review {
+  min-width: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 22px;
+}
+.student .paper > h2,
+.student .paper > .spread:first-child {
+  margin-bottom: 14px;
+}
+.student .line {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.student .line:last-child {
+  padding-bottom: 2px;
+}
+.student .line .link {
+  padding: 6px 0 6px 6px;
+}
+.student .initial {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  flex: none;
+  width: 43px;
+  height: 45px;
+  font-weight: 650;
+  background: var(--soft);
+  color: var(--primary);
+  border-radius: 10px;
+  text-transform: uppercase;
+}
+.student .initial div {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+.student .initial strong {
+  display: block;
+  font-size: 17px;
+  line-height: 1.1;
+}
+.student .subject {
+  justify-content: flex-start;
+  padding: 18px;
+  gap: 14px;
+  text-align: left;
+  color: var(--ink);
+}
+.student .subject > svg {
+  margin-left: auto;
+}
+.student .subject:nth-child(3n + 2) .initial {
+  background: #f2e8d3;
+  color: #75561f;
+}
+.student .subject:nth-child(3n) .initial {
+  background: #e2e9f6;
+  color: #36558c;
+}
+.student .score {
+  font-size: 37px;
+}
+.student .bars {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  gap: 5px;
+  height: 110px;
+  border-bottom: 1px solid var(--line);
+  margin: 29px 0 36px;
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 50%);
+}
+.student .bars div {
+  width: 13%;
+  max-width: 44px;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: end;
+}
+.student .bars span {
+  background: var(--tint);
+  width: 100%;
+  border-radius: 5px 5px 0 0;
+  border-top: 2px solid var(--primary);
+}
+.student .bars :is(div:last-child, div:hover, div:focus) span {
+  background: var(--primary);
+}
+.student .bars b,
+.student .bars small {
+  display: block;
+  text-align: center;
+  font-size: 10px;
+  white-space: nowrap;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.student .bars b {
+  transform: translateY(-19px);
+}
+.student .bars small {
+  position: absolute;
+  top: 105%;
+  color: var(--muted);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.student .mark {
+  color: var(--primary);
+}
+.student .low,
+.student .warn {
+  color: var(--alert);
+}
+.student .warn {
+  margin-bottom: 18px;
+}
+.student .empty,
+.student.empty {
+  text-align: center;
+  padding: 48px 10px;
+  display: grid;
+  gap: 10px;
+  place-content: center;
+  justify-items: center;
+}
+.student .switches,
+.student .prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.student :is(input:not([type="radio"]), textarea, select) {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  margin: 0;
+  font: inherit;
+  padding: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 8px;
+  width: auto;
+}
+.student input::placeholder {
+  color: var(--muted);
+}
+.student :is(input, textarea, select):focus {
+  outline: 2px solid var(--primary);
+  box-shadow: none;
+}
+.student .target {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.student .target input {
+  width: 96px;
+}
+.student progress {
+  width: 100%;
+  margin-top: 12px;
+  accent-color: var(--primary);
+}
+.student .review {
+  width: min(92vw, 455px);
+  margin: auto;
+  max-height: 87svh;
+}
+.student .review::backdrop {
+  background: #080d19a6;
+}
+.student .review :is(h2, p, .spread) {
+  margin: 12px 0;
+}
+.student .review p {
+  font-size: 14px;
+}
+.student .person {
+  text-align: left;
+  white-space: normal;
+}
+.student .conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  min-height: 210px;
+  max-height: 50vh;
+  padding: 16px 4px;
+}
+.student .mine,
+.student .bubble,
+.student .tag {
+  padding: 12px 15px;
+  max-width: 88%;
+  border-radius: 12px;
+  background: var(--soft);
+  align-self: flex-start;
+  white-space: pre-wrap;
+}
+.student .mine {
+  background: var(--tint);
+  align-self: flex-end;
+}
+.student .bubble :is(p, li, span, strong, h3) {
+  color: var(--ink) !important;
+}
+.student time {
+  font-size: 11px;
+  color: var(--muted);
+}
+.student .compose input {
+  flex: 1;
+  width: 100px;
+}
+.student summary {
+  cursor: pointer;
+  padding: 16px 0;
+  font-weight: 600;
+}
+.student details {
+  border-top: 1px solid var(--line);
+  margin: 15px 0;
+}
+.student .reading {
+  font-size: 15px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  margin: 20px 0;
+}
+.student.exam {
+  display: block;
+}
+.student .examtop {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  padding: 15px 5%;
+}
+.student .examtop span {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-weight: 650;
+}
+.student .examarea {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) 275px;
+}
+.student .examarea fieldset {
+  min-inline-size: 0;
+}
+.student .question {
+  font-size: 22px;
+  line-height: 1.55;
+  margin: 22px 0;
+}
+.student .choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+  cursor: pointer;
+}
+.student input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.student .choice:has(:checked) {
+  background: var(--soft);
+  border-color: var(--primary);
+}
+.student .navigator video {
+  display: block;
+  max-width: 100%;
+  background: #08090c;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  transform: scaleX(-1);
+  border-radius: 10px;
+  margin: 14px auto;
+}
+.student .numbers {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin: 14px 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 3px;
+}
+.student .numbers button {
+  border: 1px solid var(--line);
+  padding: 3px;
+  position: relative;
+}
+.student .numbers svg {
+  width: 11px;
+  position: absolute;
+  top: -3px;
+  right: 0;
+}
+.student .numbers .answered {
+  background: var(--primary);
+  color: var(--on);
+}
+.student .numbers [aria-current] {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.student details textarea {
+  width: 100%;
+  display: block;
+  margin: 12px 0;
+}
+@media (max-width: 1080px) {
+  .student {
+    grid-template-columns: 184px minmax(0, 1fr);
+  }
+  .student .columns {
+    grid-template-columns: 1fr;
+  }
+  .student .next {
+    padding: 24px;
+  }
+  .student .bars {
+    height: 140px;
+  }
+  .student .wordmark {
+    font-size: 18px;
+  }
+}
+@media (max-width: 800px) {
+  .student {
+    display: block;
+  }
+  .student aside {
+    z-index: 5;
+    height: auto;
+    border-bottom: 1px solid var(--line);
+    padding: 9px 14px;
+    max-height: 94svh;
+  }
+  .student aside:not(.expanded) :is(nav, .account) {
+    display: none;
+  }
+  .student nav {
+    margin: 12px 0;
+  }
+  .student .mobile {
+    display: flex;
+  }
+  .student main {
+    padding: 22px 16px 50px;
+    gap: 16px;
+  }
+  .student .inbox,
+  .student .examarea {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .student .navigator video {
+    max-width: 180px;
+  }
+  .student .numbers {
+    grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  }
+  .student .paper {
+    padding: 16px;
+  }
+  .student .next {
+    padding: 20px;
+  }
+  .student .next .buddy {
+    margin: 0;
+  }
+  .student .examtop {
+    padding: 10px 15px;
+    flex-wrap: wrap;
+  }
+  .student .examtop > div {
+    width: 100%;
+  }
+  .student .details {
+    gap: 8px;
+  }
+}
+@media (max-width: 520px) {
+  .student header.spread span {
+    display: none;
+  }
+  .student .next {
+    position: relative;
+    display: block;
+  }
+  .student .next .buddy {
+    position: absolute;
+    top: 6px;
+    right: 10px;
+    width: 80px;
+  }
+  .student .next h2 {
+    font-size: 28px;
+    margin-top: 24px;
+  }
+  .student .line {
+    gap: 7px;
+  }
+  .student .line .link {
+    font-size: 12px;
+    gap: 2px;
+    flex: none;
+  }
+  .student .line p {
+    font-size: 12px;
+  }
+  .student .bars small {
+    font-size: 9px;
+  }
+  .student .switches button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .student .review {
+    padding: 16px;
+  }
+  .student .compose button {
+    padding: 8px;
+  }
+}
+
+.student .bubble :is(code, figure, figure div, pre) {
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+}
+.student .bubble pre {
+  overflow: auto;
+}
+.student .bubble small {
+  color: var(--muted) !important;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.student .next h2 {
+  overflow-wrap: anywhere;
+}
+.student .next > div {
+  min-width: 0;
+}
+.student .line h3 {
+  margin-bottom: 4px;
+}
+.student .line .mark,
+.student .line .low {
+  font-size: 17px;
+}
+.student .navigator h3 {
+  margin-top: 16px;
+}
+.student .examtop strong {
+  font-size: 17px;
+}
+.student .examtop span {
+  font-size: 17px;
+}
+.student .examtop > div {
+  max-width: 52%;
+}
+.student .examarea .choice {
+  font-size: 16px;
+  min-height: 56px;
+}
+.student .paper .question {
+  font-size: clamp(19px, 2.1vw, 25px);
+}
+.student .bars b {
+  color: var(--ink);
+}
+.student .target input {
+  max-width: 120px;
+}
+.student .paper input[type="search"] {
+  max-width: 100%;
+}
+.student .next .row p {
+  color: var(--ink);
+}
+@media (max-width: 800px) {
+  .student .examtop > div {
+    max-width: 100%;
+  }
+  .student .navigator {
+    grid-row: 2;
+  }
+}
+@media (max-width: 390px) {
+  .student .bars small {
+    font-size: 8px;
+  }
+  .student .line .initial {
+    width: 36px;
+  }
+  .student .line .link svg {
+    display: none;
+  }
+  .student .examtop .solid {
+    padding: 9px;
+  }
+}

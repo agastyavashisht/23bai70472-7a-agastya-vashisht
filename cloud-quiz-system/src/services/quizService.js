@@ -85,3 +85,9 @@ export const updateQuestion = async (quizId, questionId, questionData) => {
   await updateDoc(doc(db, "quizzes", quizId, "questions", questionId), { ...questionData, updatedAt: Date.now() });
   return true;
 };
+
+export async function getStudentAttempts(studentId) {
+  const attempts = query(collection(db, "attempts"), where("studentId", "==", studentId));
+  const snapshot = await getDocs(attempts);
+  return snapshot.docs.map(entry => ({ ...entry.data(), id: entry.id }));
+}

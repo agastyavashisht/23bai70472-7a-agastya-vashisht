@@ -1,12 +1,18 @@
 import { useEffect, useState, useContext, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { addDoc, collection } from "firebase/firestore";
 import { db } from "../../firebase/firebase";
 import { AuthContext } from "../../context/AuthContext";
 import { ToastContext } from "../../context/ToastContext";
 import { getQuizById, getQuizQuestions } from "../../services/quizService";
-import { loadFaceDetectionModel, detectFaces, analyzeSuspiciousActivity, captureSnapshot } from "../../utils/aiMonitoring";
-import Navbar from "../../components/Navbar";
+import {
+  loadFaceDetectionModel,
+  detectFaces,
+  analyzeSuspiciousActivity,
+  captureSnapshot,
+} from "../../utils/aiMonitoring";
+import { FiClock, FiBookmark } from "react-icons/fi";
+import { date, useStudentTheme } from "./Workspace";
 
 export default function QuizAttempt() {
   const { quizId } = useParams();
@@ -14,7 +20,7 @@ export default function QuizAttempt() {
   const { currentUser } = useContext(AuthContext);
   const { success, error, warning, info } = useContext(ToastContext);
 
-  const videoRef   = useRef(null);
+  const videoRef = useRef(null);
 
   const [quizInfo, setQuizInfo] = useState(null);
   const [questions, setQuestions] = useState([]);
@@ -34,8 +40,8 @@ export default function QuizAttempt() {
 
   // AI Monitoring states
   const [aiMonitoringActive, setAiMonitoringActive] = useState(false);
-  const [aiDetections, setAiDetections]             = useState([]);
-  const [monitoringState, setMonitoringState]       = useState({});
+  const [aiDetections, setAiDetections] = useState([]);
+  const [monitoringState, setMonitoringState] = useState({});
   const monitoringIntervalRef = useRef(null);
   const [videoReady, setVideoReady] = useState(false);
   const lastAlertTimeRef = useRef(0);
@@ -43,8 +49,13 @@ export default function QuizAttempt() {
   const [recentDetection, setRecentDetection] = useState(null); // Show recent detection without blocking
   const hasAutoSubmittedRef = useRef(false); // Prevent multiple auto-submits
 
-  // Adaptive difficulty tracking
-  const [adaptiveStats, setAdaptiveStats] = useState({ correct: 0, total: 0, currentDifficulty: 'medium' });
+  const [index, setIndex] = useState(0);
+  const [marked, setMarked] = useState({});
+  const [review, setReview] = useState(false);
+  const [dark] = useStudentTheme();
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitFailed, setSubmitFailed] = useState(false);
 
   /* ================= LOAD QUIZ ================= */
   useEffect(() => {
@@ -55,11 +66,15 @@ export default function QuizAttempt() {
 
         // Block if deadline passed
         if (quiz?.deadline && Date.now() > quiz.deadline) {
-          error('This quiz has expired and is no longer available.', 5000);
-          navigate('/student');
+          error("This quiz has expired and is no longer available.", 5000);
+          navigate("/student");
           return;
         }
 
+        if (!quiz || !questionData.length) {
+          setLoading(false);
+          return;
+        }
         setQuizInfo(quiz);
         setQuestions(questionData);
         setTimeLeft(quiz.duration * 60);
@@ -93,7 +108,7 @@ export default function QuizAttempt() {
   useEffect(() => {
     // Don't start camera until quiz is loaded
     if (!quizInfo || loading) {
-      console.log('Waiting for quiz to load before starting camera');
+      console.log("Waiting for quiz to load before starting camera");
       return;
     }
 
@@ -102,69 +117,74 @@ export default function QuizAttempt() {
 
     const startCamera = async () => {
       // Wait a bit for the component to fully render
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
 
       if (!mounted) return;
 
       try {
-        console.log('Requesting camera access...');
+        console.log("Requesting camera access...");
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             width: { ideal: 640 },
             height: { ideal: 480 },
-            facingMode: 'user'
+            facingMode: "user",
           },
           audio: false,
         });
 
-        console.log('Camera access granted, stream:', stream);
-        console.log('Stream active:', stream.active);
-        console.log('Video tracks:', stream.getVideoTracks());
+        console.log("Camera access granted, stream:", stream);
+        console.log("Stream active:", stream.active);
+        console.log("Video tracks:", stream.getVideoTracks());
 
         // Check if video ref is available
         if (!videoRef.current) {
-          console.error('Video ref is null - waiting for render');
+          console.error("Video ref is null - waiting for render");
           // Wait a bit more and try again
-          await new Promise(resolve => setTimeout(resolve, 200));
+          await new Promise((resolve) => setTimeout(resolve, 200));
         }
 
         if (videoRef.current && mounted) {
-          console.log('Setting srcObject on video element');
+          console.log("Setting srcObject on video element");
           videoRef.current.srcObject = stream;
-          
+
           // Set attributes
           videoRef.current.muted = true;
           videoRef.current.playsInline = true;
-          
+
           // Wait for video to be ready
           videoRef.current.onloadedmetadata = async () => {
             if (!mounted) return;
-            console.log('Video metadata loaded');
-            console.log('Video dimensions:', videoRef.current.videoWidth, 'x', videoRef.current.videoHeight);
-            
+            console.log("Video metadata loaded");
+            console.log(
+              "Video dimensions:",
+              videoRef.current.videoWidth,
+              "x",
+              videoRef.current.videoHeight,
+            );
+
             try {
               await videoRef.current.play();
-              console.log('Video playing successfully');
-              console.log('Video readyState:', videoRef.current.readyState);
+              console.log("Video playing successfully");
+              console.log("Video readyState:", videoRef.current.readyState);
               setVideoReady(true);
-              
+
               // Load AI model and start monitoring
               await initializeAIMonitoring();
             } catch (playError) {
-              console.error('Error playing video:', playError);
+              console.error("Error playing video:", playError);
             }
           };
 
           // Also try to play immediately
           try {
             await videoRef.current.play();
-            console.log('Video started playing immediately');
+            console.log("Video started playing immediately");
             setVideoReady(true);
           } catch (e) {
-            console.log('Waiting for metadata before playing');
+            console.log("Waiting for metadata before playing");
           }
         } else {
-          console.error('Video ref is still null after waiting');
+          console.error("Video ref is still null after waiting");
           setCameraError(true);
         }
       } catch (err) {
@@ -173,14 +193,14 @@ export default function QuizAttempt() {
         console.error("Error message:", err.message);
         setCameraError(true);
         setActivityCount((prev) => prev + 3);
-        
+
         // Show user-friendly error message
-        if (err.name === 'NotAllowedError') {
-          error('Camera access denied. Please allow camera access to take the quiz.', 5000);
-        } else if (err.name === 'NotFoundError') {
-          error('No camera found. Please connect a camera to take the quiz.', 5000);
+        if (err.name === "NotAllowedError") {
+          error("Camera access denied. Please allow camera access to take the quiz.", 5000);
+        } else if (err.name === "NotFoundError") {
+          error("No camera found. Please connect a camera to take the quiz.", 5000);
         } else {
-          error('Camera error: ' + err.message, 5000);
+          error("Camera error: " + err.message, 5000);
         }
       }
     };
@@ -189,17 +209,17 @@ export default function QuizAttempt() {
 
     return () => {
       mounted = false;
-      console.log('Cleaning up camera...');
+      console.log("Cleaning up camera...");
       if (stream) {
         stream.getTracks().forEach((track) => {
           track.stop();
-          console.log('Camera track stopped');
+          console.log("Camera track stopped");
         });
       }
       // Stop AI monitoring
       if (monitoringIntervalRef.current) {
         clearInterval(monitoringIntervalRef.current);
-        console.log('AI monitoring stopped');
+        console.log("AI monitoring stopped");
       }
     };
   }, [quizInfo, loading]); // Add dependencies
@@ -207,7 +227,7 @@ export default function QuizAttempt() {
   /* ================= AI MONITORING ================= */
   const initializeAIMonitoring = async () => {
     try {
-      console.log('Initializing AI monitoring...');
+      console.log("Initializing AI monitoring...");
       await loadFaceDetectionModel();
       setAiMonitoringActive(true);
 
@@ -218,9 +238,9 @@ export default function QuizAttempt() {
         }
       }, 5000);
 
-      console.log('AI monitoring initialized successfully');
+      console.log("AI monitoring initialized successfully");
     } catch (error) {
-      console.error('Error initializing AI monitoring:', error);
+      console.error("Error initializing AI monitoring:", error);
       setAiMonitoringActive(false);
     }
   };
@@ -231,7 +251,7 @@ export default function QuizAttempt() {
       const analysis = analyzeSuspiciousActivity(faces, monitoringState);
 
       if (analysis.suspicious) {
-        console.log('Suspicious activity detected:', analysis.reasons);
+        console.log("Suspicious activity detected:", analysis.reasons);
 
         const snapshot = captureSnapshot(videoRef.current);
 
@@ -239,11 +259,11 @@ export default function QuizAttempt() {
           timestamp: Date.now(),
           faceCount: analysis.faceCount,
           reasons: analysis.reasons,
-          snapshot: snapshot ? snapshot.substring(0, 100) + '...' : null,
+          snapshot: snapshot ? snapshot.substring(0, 100) + "..." : null,
         };
 
-        setAiDetections(prev => [...prev, detection]);
-        setActivityCount(prev => prev + 1);
+        setAiDetections((prev) => [...prev, detection]);
+        setActivityCount((prev) => prev + 1);
         setRecentDetection(detection);
 
         setTimeout(() => setRecentDetection(null), 5000);
@@ -253,7 +273,7 @@ export default function QuizAttempt() {
 
         if (timeSinceLastAlert > alertCooldown) {
           if (analysis.faceCount > 1) {
-            warning('⚠️ Multiple people detected! This has been recorded.', 5000);
+            warning("⚠️ Multiple people detected! This has been recorded.", 5000);
             lastAlertTimeRef.current = now;
           }
         }
@@ -261,7 +281,7 @@ export default function QuizAttempt() {
 
       setMonitoringState(analysis);
     } catch (error) {
-      console.error('Error during face detection:', error);
+      console.error("Error during face detection:", error);
     }
   };
 
@@ -304,6 +324,11 @@ export default function QuizAttempt() {
 
   /* ================= SUBMIT ================= */
   const handleSubmit = async () => {
+    if (submittingRef.current || !questions.length) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setReview(false);
+    setSubmitFailed(false);
     let score = 0;
 
     let correctSure = 0;
@@ -326,9 +351,9 @@ export default function QuizAttempt() {
 
     // Prepare reported questions data
     const reportedQuestionsData = Object.keys(reportedQuestions)
-      .filter(qId => reportedQuestions[qId])
-      .map(qId => {
-        const question = questions.find(q => q.id === qId);
+      .filter((qId) => reportedQuestions[qId])
+      .map((qId) => {
+        const question = questions.find((q) => q.id === qId);
         return {
           questionId: qId,
           questionText: question?.questionText || "",
@@ -338,9 +363,9 @@ export default function QuizAttempt() {
 
     // Prepare comments data
     const commentsData = Object.keys(questionComments)
-      .filter(qId => questionComments[qId]?.trim())
-      .map(qId => {
-        const question = questions.find(q => q.id === qId);
+      .filter((qId) => questionComments[qId]?.trim())
+      .map((qId) => {
+        const question = questions.find((q) => q.id === qId);
         return {
           questionId: qId,
           questionText: question?.questionText || "",
@@ -348,287 +373,251 @@ export default function QuizAttempt() {
         };
       });
 
-    await addDoc(collection(db, "attempts"), {
-      quizId,
-      studentId: currentUser.uid,
-      score,
-      total: questions.length,
-      submittedAt: Date.now(),
-      suspiciousActivity: flagged,
-      activityCount,
-      analysis: {
-        correctSure,
-        wrongSure,
-        correctGuess,
-        wrongGuess,
-      },
-      reportedQuestions: reportedQuestionsData,
-      comments: commentsData,
-      aiDetections: aiDetections,
-      aiMonitoringEnabled: aiMonitoringActive,
-    });
-
-    success(`Quiz submitted! Score: ${score}/${questions.length}`, 3000);
-    // Navigate to result page with full data for AI Tutor
-    setTimeout(() => navigate("/result", {
-      state: {
+    try {
+      await addDoc(collection(db, "attempts"), {
+        quizId,
+        studentId: currentUser.uid,
         score,
         total: questions.length,
-        questions,
-        answers,
-        quizTitle: quizInfo.title,
-      }
-    }), 800);
+        submittedAt: Date.now(),
+        suspiciousActivity: flagged,
+        activityCount,
+        analysis: {
+          correctSure,
+          wrongSure,
+          correctGuess,
+          wrongGuess,
+        },
+        reportedQuestions: reportedQuestionsData,
+        comments: commentsData,
+        aiDetections: aiDetections,
+        aiMonitoringEnabled: aiMonitoringActive,
+      });
+    } catch {
+      submittingRef.current = false;
+      setSubmitting(false);
+      setSubmitFailed(true);
+      error("Could not submit. Please retry.");
+      return;
+    }
+    success(`Quiz submitted! Score: ${score}/${questions.length}`, 3000);
+    // Navigate to result page with full data for AI Tutor
+    setTimeout(
+      () =>
+        navigate("/result", {
+          replace: true,
+          state: {
+            score,
+            total: questions.length,
+            questions,
+            answers,
+            quizTitle: quizInfo.title,
+          },
+        }),
+      800,
+    );
   };
 
-  if (loading) return (
-    <div className="loading">
-      <div className="spinner"></div>
-    </div>
-  );
-  
-  if (!quizInfo) return (
-    <div className="dashboard-container">
-      <div className="empty-state">
-        <h3>Quiz not found</h3>
-        <p>The quiz you're looking for doesn't exist</p>
+  if (loading)
+    return (
+      <div className="student empty" role="status">
+        Preparing exam…
       </div>
-    </div>
-  );
-
+    );
+  if (!quizInfo || !questions.length)
+    return (
+      <div className="student empty">
+        <h2>This exam is unavailable.</h2>
+        <Link to="/student?tab=tests">Back to exams</Link>
+      </div>
+    );
+  const q = questions[index];
+  const remaining = questions.filter((item) => answers[item.id] === undefined).length;
+  const locked = submitting || timeLeft <= 0 || activityCount >= 10;
+  function go(next) {
+    setIndex(next);
+    setReview(false);
+    window.scrollTo(0, 0);
+  }
   return (
-    <>
-      <Navbar />
-      <div className="dashboard-container">
-
-        <h2>{quizInfo.title}</h2>
-
-        <div className="quiz-info">
-          <div className="info-card">
-            <h4>Time Remaining</h4>
-            <p>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</p>
-          </div>
-          
-          <div className="info-card">
-            <h4>Total Questions</h4>
-            <p>{questions.length}</p>
-          </div>
-          
-          <div className="info-card">
-            <h4>Topic</h4>
-            <p style={{ fontSize: '16px' }}>{quizInfo.topic}</p>
-          </div>
-          {quizInfo.deadline && (
-            <div className="info-card" style={{ borderTop: `3px solid ${Date.now() > quizInfo.deadline - 3600000 ? '#ef4444' : '#f59e0b'}` }}>
-              <h4>Deadline</h4>
-              <p style={{ fontSize: '13px' }}>{new Date(quizInfo.deadline).toLocaleString()}</p>
+    <div className={dark ? "student night exam" : "student exam"}>
+      <header className="examtop">
+        <div>
+          <strong>{quizInfo.title}</strong>
+          {quizInfo.title !== quizInfo.topic && <p>{quizInfo.topic}</p>}
+        </div>
+        <span className="row">
+          <FiClock /> {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")} left
+        </span>
+        <button className="solid" disabled={locked} onClick={() => setReview(true)}>
+          Review & submit
+        </button>
+      </header>
+      <main className="examarea">
+        <div>
+          {activityCount > 0 && (
+            <p className="warn" role="alert">
+              Activity alerts: {activityCount}. {activityCount >= 5 && "Attempt flagged. "}The exam
+              submits automatically at 10 alerts.
+            </p>
+          )}
+          {recentDetection && <p className="warn">{recentDetection.reasons.join(", ")}</p>}
+          {submitFailed && (
+            <div className="warn" role="alert">
+              Submission failed. Keep this page open.{" "}
+              <button onClick={handleSubmit}>Retry submission</button>
             </div>
           )}
-        </div>
-
-        <div className="card">
-          <h4>Live Monitoring</h4>
-          {cameraError && (
-            <div className="alert alert-danger">
-              ⚠️ Camera access denied. This may be flagged as suspicious activity.
-              <div style={{ marginTop: '8px', fontSize: '13px' }}>
-                Please check:
-                <ul style={{ marginTop: '4px', paddingLeft: '20px' }}>
-                  <li>Camera permissions in browser settings</li>
-                  <li>Camera is not being used by another application</li>
-                  <li>Camera is properly connected</li>
-                </ul>
-              </div>
+          {submitting && <p role="status">Submitting your answers…</p>}
+          <fieldset key={q.id} disabled={locked} className="paper">
+            <div className="spread">
+              <small>
+                Question {index + 1} of {questions.length} · {q.difficulty || "Multiple choice"}
+              </small>
+              <button
+                aria-pressed={!!marked[q.id]}
+                onClick={() => setMarked({ ...marked, [q.id]: !marked[q.id] })}
+              >
+                <FiBookmark />
+                {marked[q.id] ? "Marked" : "Mark for review"}
+              </button>
             </div>
-          )}
-
-          <div style={{ marginBottom: '12px' }}>
-            <div className="ai-status">
-              {aiMonitoringActive ? (
-                <span className="ai-status-active">🤖 AI Monitoring: Active</span>
-              ) : (
-                <span className="ai-status-loading">🤖 AI Monitoring: Loading...</span>
-              )}
-            </div>
-            {monitoringState.faceCount !== undefined && (
-              <div style={{ fontSize: '13px', color: '#64748b', marginTop: '4px' }}>
-                Faces detected: {monitoringState.faceCount}
-              </div>
-            )}
-          </div>
-
-          <div className="video-container" style={{ position: 'relative' }}>
-            <video
-              ref={videoRef}
-              autoPlay
-              muted
-              playsInline
-              webkit-playsinline="true"
-              style={{
-                width: '280px',
-                height: '200px',
-                borderRadius: '12px',
-                background: '#000',
-                objectFit: 'cover',
-                display: 'block',
-                transform: 'scaleX(-1)',
-              }}
-            />
-            <div className={`camera-status ${!cameraError && videoReady ? 'active' : ''}`}>
-              {cameraError ? '● Camera Off' : videoReady ? '● Recording' : '● Starting...'}
-            </div>
-          </div>
-
-          <div style={{ marginTop: '12px', fontSize: '12px', color: '#64748b' }}>
-            {videoReady && videoRef.current?.videoWidth && videoRef.current?.videoHeight ? (
-              <span>✓ Video active: {videoRef.current.videoWidth}x{videoRef.current.videoHeight}</span>
-            ) : (
-              <span>⏳ Waiting for video stream...</span>
-            )}
-          </div>
-        </div>
-
-        {activityCount > 0 && (
-          <div className="alert alert-warning">
-            ⚠️ Suspicious Activity Detected: {activityCount} {activityCount === 1 ? 'incident' : 'incidents'}
-            {activityCount >= 5 && ' - Your quiz has been flagged!'}
-            {activityCount >= 8 && ' - Auto-submit at 10 incidents!'}
-          </div>
-        )}
-
-        {/* Recent AI Detection */}
-        {recentDetection && (
-          <div className="alert alert-info" style={{ animation: 'slideIn 0.3s ease' }}>
-            🤖 AI Detection: {recentDetection.reasons.join(', ')}
-          </div>
-        )}
-
-        {questions.map((q, index) => (
-          <div key={q.id} className="question-card">
-            <span className="question-number">Question {index + 1}</span>
-            {q.difficulty && (
-              <span style={{
-                marginLeft: '10px',
-                padding: '2px 10px',
-                borderRadius: '20px',
-                fontSize: '12px',
-                fontWeight: '600',
-                background: q.difficulty === 'easy' ? '#dcfce7' : q.difficulty === 'hard' ? '#fee2e2' : '#fef9c3',
-                color: q.difficulty === 'easy' ? '#166534' : q.difficulty === 'hard' ? '#991b1b' : '#854d0e',
-                textTransform: 'capitalize',
-              }}>
-                {q.difficulty === 'easy' ? '🟢' : q.difficulty === 'hard' ? '🔴' : '🟡'} {q.difficulty}
-              </span>
-            )}
-            <h4 className="question-text">{q.questionText}</h4>
-
-            <div className="options-list">
-              {q.options.map((opt, i) => (
-                <div 
-                  key={i} 
-                  className={`option-item ${answers[q.id] === i ? 'selected' : ''}`}
-                  onClick={() => {
-                    setAnswers({ ...answers, [q.id]: i });
-                    // Track adaptive stats when answer changes
-                    const wasCorrect = i === Number(q.correctIndex);
-                    setAdaptiveStats(prev => ({
-                      correct: prev.correct + (wasCorrect ? 1 : 0),
-                      total: prev.total + 1,
-                      currentDifficulty: q.difficulty || prev.currentDifficulty,
-                    }));
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name={q.id}
-                    value={i}
-                    checked={answers[q.id] === i}
-                    onChange={() => setAnswers({ ...answers, [q.id]: i })}
-                  />
-                  <label>{opt}</label>
-                </div>
-              ))}
-            </div>
-
-            <div className="confidence">
+            <h2 className="question">{q.questionText}</h2>
+            {q.options.map((opt, i) => (
+              <label className="choice" key={i}>
+                <input
+                  type="radio"
+                  name={q.id}
+                  checked={answers[q.id] === i}
+                  onChange={() => setAnswers({ ...answers, [q.id]: i })}
+                />
+                {opt}
+              </label>
+            ))}
+            <div className="spread">
               <label>
-                <strong>Confidence Level:</strong>
+                Confidence{" "}
                 <select
-                  value={confidence[q.id] || ''}
-                  onChange={(e) =>
-                    setConfidence({
-                      ...confidence,
-                      [q.id]: e.target.value,
-                    })
-                  }
+                  value={confidence[q.id] || ""}
+                  onChange={(e) => setConfidence({ ...confidence, [q.id]: e.target.value })}
                 >
-                  <option value="">Select confidence</option>
-                  <option value="Sure">Sure</option>
-                  <option value="Guess">Guess</option>
+                  <option value="">Optional</option>
+                  <option>Sure</option>
+                  <option>Guess</option>
                 </select>
               </label>
+              <button
+                disabled={answers[q.id] === undefined}
+                onClick={() => setAnswers({ ...answers, [q.id]: undefined })}
+              >
+                Clear answer
+              </button>
             </div>
-
-            {/* Report Question Section */}
-            <div className="question-feedback-section">
-              <div className="report-section">
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <strong>🚩 Report Issue:</strong>
-                </label>
-                <select
-                  value={reportedQuestions[q.id] || ''}
-                  onChange={(e) =>
-                    setReportedQuestions({
-                      ...reportedQuestions,
-                      [q.id]: e.target.value,
-                    })
-                  }
-                  style={{ width: '100%' }}
-                >
-                  <option value="">No issue</option>
-                  <option value="Incorrect question">Incorrect question</option>
-                  <option value="Wrong answer marked">Wrong answer marked as correct</option>
-                  <option value="Unclear wording">Unclear wording</option>
-                  <option value="Multiple correct answers">Multiple correct answers possible</option>
-                  <option value="Typo or grammar error">Typo or grammar error</option>
-                  <option value="Other">Other issue</option>
-                </select>
-              </div>
-
-              {/* Comment Section */}
-              <div className="comment-section">
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <strong>💬 Add Comment (Optional):</strong>
-                </label>
-                <textarea
-                  placeholder="Share your thoughts about this question..."
-                  value={questionComments[q.id] || ''}
-                  onChange={(e) =>
-                    setQuestionComments({
-                      ...questionComments,
-                      [q.id]: e.target.value,
-                    })
-                  }
-                  rows="2"
-                  style={{ 
-                    width: '100%', 
-                    padding: '10px', 
-                    borderRadius: '8px',
-                    border: '1px solid #e2e8f0',
-                    fontFamily: 'inherit',
-                    fontSize: '14px',
-                    resize: 'vertical'
-                  }}
-                />
-              </div>
+            <details>
+              <summary>Report a problem or leave a comment</summary>
+              <select
+                aria-label="Issue"
+                value={reportedQuestions[q.id] || ""}
+                onChange={(e) => setReportedQuestions({ ...reportedQuestions, [q.id]: e.target.value })}
+              >
+                <option value="">No issue</option>
+                <option>Incorrect question</option>
+                <option value="Wrong answer marked">Wrong answer marked as correct</option>
+                <option>Unclear wording</option>
+                <option value="Multiple correct answers">Multiple correct answers possible</option>
+                <option>Typo or grammar error</option>
+                <option value="Other">Other issue</option>
+              </select>
+              <textarea
+                aria-label="Comment"
+                placeholder="Optional comment"
+                value={questionComments[q.id] || ""}
+                onChange={(e) => setQuestionComments({ ...questionComments, [q.id]: e.target.value })}
+              />
+            </details>
+            <div className="spread">
+              <button disabled={!index} onClick={() => go(index - 1)}>
+                ← Previous
+              </button>
+              <button
+                className="solid"
+                onClick={() => (index + 1 === questions.length ? setReview(true) : go(index + 1))}
+              >
+                {index + 1 === questions.length ? "Review answers" : "Next question →"}
+              </button>
             </div>
+          </fieldset>
+        </div>
+        <section className="paper navigator">
+          <h2>Questions</h2>
+          <p>
+            {questions.length - remaining} answered · {remaining} unanswered
+          </p>
+          <div className="numbers">
+            {questions.map((item, i) => (
+              <button
+                key={item.id}
+                onClick={() => go(i)}
+                aria-current={index === i ? "step" : undefined}
+                className={answers[item.id] !== undefined ? "answered" : ""}
+                aria-label={
+                  "Question " +
+                  (i + 1) +
+                  (answers[item.id] !== undefined ? ", answered" : ", unanswered") +
+                  (marked[item.id] ? ", marked" : "")
+                }
+              >
+                {i + 1}
+                {marked[item.id] && <FiBookmark />}
+              </button>
+            ))}
           </div>
-        ))}
-
-        <button onClick={handleSubmit} style={{ width: '100%', padding: '16px', fontSize: '16px' }}>
-          Submit Quiz
-        </button>
-      </div>
-    </>
+          {quizInfo.deadline && (
+            <p>Due {date(quizInfo.deadline, { dateStyle: "medium", timeStyle: "short" })}</p>
+          )}
+          <h3>Camera monitoring</h3>
+          <video ref={videoRef} autoPlay muted playsInline />
+          <p>
+            {cameraError
+              ? "Camera unavailable. Check permissions."
+              : videoReady
+                ? "Camera on"
+                : "Starting camera…"}
+          </p>
+          <p>
+            {aiMonitoringActive ? "AI monitoring active" : "AI monitoring pending"}
+            {monitoringState.faceCount !== undefined && " · Faces: " + monitoringState.faceCount}
+          </p>
+        </section>
+      </main>
+      {review && !locked && (
+        <dialog
+          className="review"
+          ref={(node) => {
+            if (node && !node.open) node.showModal();
+          }}
+          onCancel={() => setReview(false)}
+        >
+          <h2>Submit your exam?</h2>
+          <p>
+            {questions.length - remaining} of {questions.length} answered. You can’t change answers
+            after submission.
+          </p>
+          {questions.map((item, i) =>
+            answers[item.id] === undefined || marked[item.id] ? (
+              <button className="person" key={item.id} onClick={() => go(i)}>
+                Question {i + 1} · {answers[item.id] === undefined ? "Unanswered" : "Marked for review"}
+              </button>
+            ) : null,
+          )}
+          <div className="spread">
+            <button onClick={() => setReview(false)}>Keep working</button>
+            <button className="solid" onClick={handleSubmit}>
+              Submit exam
+            </button>
+          </div>
+        </dialog>
+      )}
+    </div>
   );
 }
