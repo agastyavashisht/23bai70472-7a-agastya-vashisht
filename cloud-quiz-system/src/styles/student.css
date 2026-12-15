@@ -815,3 +815,10 @@
     padding: 9px;
   }
 }
+
+.student .notices {padding:0 18px}
+.student .notices details{margin:0;border:0}
+.student .notices summary{font-size:13px;color:var(--primary)}
+.student .notices summary svg{margin:0 6px}
+.student .compose{flex-direction:row;max-width:none;flex-wrap:nowrap}
+.student .compose input{width:0;min-width:0}

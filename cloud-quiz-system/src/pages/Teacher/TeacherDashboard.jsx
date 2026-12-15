@@ -1,7 +1,16 @@
 import { useState, useContext, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FiArrowRight, FiEdit2, FiFileText, FiBarChart2, FiSend, FiClock } from "react-icons/fi";
-import { collection, query, where, onSnapshot, addDoc, serverTimestamp } from "firebase/firestore";
+import {
+  collection,
+  query,
+  where,
+  onSnapshot,
+  addDoc,
+  serverTimestamp,
+  doc,
+  writeBatch,
+} from "firebase/firestore";
 import { db } from "../../firebase/firebase";
 import {
   getAllQuizzes,
@@ -12,7 +21,7 @@ import { getAllUsers } from "../../services/userService";
 import { AuthContext } from "../../context/AuthContext";
 import { ToastContext } from "../../context/ToastContext";
 import { Mascot } from "../../components/CloudGuide";
-import { at, date } from "../Student/Workspace";
+import { at, date } from "../Student/workspaceTools";
 import Desk, { Actions, Metrics, Switches } from "./Desk";
 import SubjectManager from "./SubjectManager";
 import EditQuiz from "./EditQuiz";
@@ -33,7 +42,8 @@ export default function TeacherDashboard() {
   useEffect(() => {
     if (!listing) return;
     let live = true;
-    Promise.all([getAllQuizzes(), getAttemptsByTeacher(user.uid)])
+    getAllQuizzes()
+      .then(async (all) => [all, await getAttemptsByTeacher(user.uid, all)])
       .then(([all, attempts]) => {
         if (live)
           setData({
@@ -63,7 +73,7 @@ export default function TeacherDashboard() {
         },
         () => error("Could not load messages."),
       ),
-    [user.uid],
+    [user.uid, error],
   );
   const { quizzes = [], attempts = [] } = data || {};
   const flagged = attempts.filter((a) => a.suspiciousActivity).length;
@@ -120,7 +130,7 @@ export default function TeacherDashboard() {
 function Overview({ quizzes, attempts, dark, flagged, name }) {
   const [paused, pause] = useState(false);
   const due = quizzes
-    .filter((q) => q.deadline && !closed(q))
+    .filter((q) => q.status !== "draft" && q.deadline && !closed(q))
     .sort((a, b) => at(a.deadline) - at(b.deadline));
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
@@ -228,7 +238,9 @@ function QuizRows({ quizzes, attempts, full }) {
           <FiFileText />
         </div>
         <div className="grow">
-          <h3>{q.title}</h3>
+          <h3>
+            {q.title} {q.status === "draft" && <small> · Draft</small>}
+          </h3>
           <p>
             {q.topic} · {q.duration} min · {n} {n === 1 ? "attempt" : "attempts"}
           </p>
@@ -260,7 +272,12 @@ function Library({ quizzes, attempts, clear, removing }) {
   const items = quizzes.filter(
     (q) =>
       (q.title + " " + q.topic).toLowerCase().includes(term.trim().toLowerCase()) &&
-      (filter === "all" || (filter === "ai" ? q.aiGenerated : closed(q))),
+      (filter === "all" ||
+        (filter === "ai"
+          ? q.aiGenerated
+          : filter === "draft"
+            ? q.status === "draft"
+            : q.status !== "draft" && closed(q))),
   );
   return (
     <>
@@ -280,6 +297,7 @@ function Library({ quizzes, attempts, clear, removing }) {
             items={[
               ["all", "All quizzes"],
               ["ai", "AI generated"],
+              ["draft", "Drafts"],
               ["closed", "Closed"],
             ]}
             value={filter}
@@ -311,10 +329,10 @@ function Inbox({ latest, chat, uid }) {
   const box = useRef();
   const { error } = useContext(ToastContext);
   useEffect(() => {
-    getAllUsers()
+    getAllUsers("student")
       .then(set)
       .catch(() => error("Could not load students."));
-  }, []);
+  }, [error]);
   const students = people
     .filter((p) => p.role === "student" || latest.has(p.id))
     .sort((a, b) => (latest.get(b.id)?.position ?? -1) - (latest.get(a.id)?.position ?? -1));
@@ -327,6 +345,16 @@ function Inbox({ latest, chat, uid }) {
   useEffect(() => {
     if (box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [student?.id, chat]);
+  useEffect(() => {
+    if (!student) return;
+    const unread = chat
+      .filter((m) => m.receiverId === uid && m.senderId === student.id && !m.read)
+      .slice(0, 100);
+    if (!unread.length) return;
+    const batch = writeBatch(db);
+    for (const m of unread) batch.update(doc(db, "messages", m.id), { read: true });
+    batch.commit().catch(() => error("Could not mark messages as read."));
+  }, [student, uid, chat, error]);
   async function send(e) {
     e.preventDefault();
     if (!text.trim() || busy) return;
@@ -400,6 +428,7 @@ function Inbox({ latest, chat, uid }) {
               <input
                 aria-label="Message"
                 disabled={busy}
+                maxLength={4000}
                 value={text}
                 placeholder="Write a reply…"
                 onChange={(e) => write(e.target.value)}

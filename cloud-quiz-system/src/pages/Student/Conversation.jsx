@@ -10,7 +10,7 @@ import {
 } from "firebase/firestore";
 import { FiSend, FiPlus, FiMessageSquare } from "react-icons/fi";
 import { db } from "../../firebase/firebase";
-import { getUserById } from "../../services/userService";
+
 import { AuthContext } from "../../context/AuthContext";
 import { ToastContext } from "../../context/ToastContext";
 
@@ -38,7 +38,7 @@ export default function Conversation({ contacts, group = false, create }) {
     <div className="inbox">
       <section className="paper">
         <div className="spread">
-          <h2>{group ? "My groups" : "Teachers"}</h2>
+          <h2>{group ? "Study groups" : "Teachers"}</h2>
           {group && (
             <button onClick={() => setCreating(!creating)}>
               {creating ? (
@@ -105,39 +105,31 @@ function Thread({ contact, group }) {
   const log = useRef(null);
   const id = contact.id;
   useEffect(() => {
-    let revision = 0;
-    const names = new Map();
     const source = group
       ? query(collection(db, "studyGroups", id, "messages"), orderBy("timestamp", "asc"))
-      : query(
-          collection(db, "messages"),
-          where("participants", "array-contains", uid),
-          orderBy("timestamp", "asc"),
-        );
+      : query(collection(db, "messages"), where("participants", "array-contains", uid));
     const unsubscribe = onSnapshot(
       source,
-      async (snap) => {
-        const version = ++revision;
+      (snap) => {
         let rows = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-        if (group) {
-          rows = await Promise.all(
-            rows.map(async (row) => {
-              if (!names.has(row.userId))
-                names.set(
-                  row.userId,
-                  getUserById(row.userId).catch(() => null),
-                );
-              const author = await names.get(row.userId);
-              return { ...row, author: author?.name || author?.email || "Member" };
-            }),
-          );
-        } else rows = rows.filter((row) => row.participants.includes(id));
-        if (revision === version) setMessages(rows);
+        if (group)
+          rows = rows.map((r) => ({
+            ...r,
+            author: r.userId === uid ? "You" : "Member " + r.userId?.slice(0, 5),
+          }));
+        else
+          rows = rows
+            .filter((r) => r.participants.includes(id))
+            .sort(
+              (a, b) =>
+                (a.timestamp?.toMillis?.() ?? Infinity) - (b.timestamp?.toMillis?.() ?? Infinity),
+            );
+        setIssue("");
+        setMessages(rows);
       },
       () => setIssue("Unable to load messages. Check your connection and reopen this conversation."),
     );
     return () => {
-      revision++;
       unsubscribe();
     };
   }, [id, uid, group]);
@@ -180,6 +172,7 @@ function Thread({ contact, group }) {
         <input
           aria-label="Message"
           placeholder="Write a message…"
+          maxLength={4000}
           value={text}
           onChange={(e) => setText(e.target.value)}
           disabled={sending}

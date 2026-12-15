@@ -1,23 +1,19 @@
 import AuthLayout, { Field } from "../../components/CloudGuide";
 import { FiArrowRight, FiUsers, FiBookOpen } from "react-icons/fi";
 import { useState, useContext } from "react";
-import {
-  createUserWithEmailAndPassword,
-  sendEmailVerification,
-  deleteUser,
-} from "firebase/auth";
+import { createUserWithEmailAndPassword, sendEmailVerification, signOut } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
 import { auth, db } from "../../firebase/firebase";
 import { useNavigate } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
 export default function Signup() {
-  const [step, setStep]           = useState(1);
-  const [role, setRole]           = useState("student");
-  const [name, setName]           = useState("");
-  const [email, setEmail]         = useState("");
-  const [password, setPassword]   = useState("");
-  const [confirm, setConfirm]     = useState("");
-  const [loading, setLoading]     = useState(false);
+  const [step, setStep] = useState(1);
+  const [role, setRole] = useState("student");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [createdUser, setCreatedUser] = useState(null);
 
@@ -26,70 +22,152 @@ export default function Signup() {
 
   const pwLen = password.length;
   const pwStrength = pwLen === 0 ? 0 : pwLen < 6 ? 1 : pwLen < 10 ? 2 : pwLen < 14 ? 3 : 4;
-  const pwColor  = ["", "#ef4444", "#f59e0b", "#3b82f6", "#10b981"][pwStrength];
-  const pwLabel  = ["", "Too short", "Weak", "Good", "Strong"][pwStrength];
+  const pwColor = ["", "#ef4444", "#f59e0b", "#3b82f6", "#10b981"][pwStrength];
+  const pwLabel = ["", "Too short", "Weak", "Good", "Strong"][pwStrength];
 
   const handleSignup = async (e) => {
     e.preventDefault();
-    if (password.length < 6) { warning("Password must be at least 6 characters.", 3000); return; }
-    if (password !== confirm) { warning("Passwords do not match.", 3000); return; }
+    if (password.length < 6) {
+      warning("Password must be at least 6 characters.", 3000);
+      return;
+    }
+    if (password !== confirm) {
+      warning("Passwords do not match.", 3000);
+      return;
+    }
     setLoading(true);
     try {
       const userCred = await createUserWithEmailAndPassword(auth, email, password);
-      await sendEmailVerification(userCred.user, { url: `${window.location.origin}/`, handleCodeInApp: false });
       await setDoc(doc(db, "users", userCred.user.uid), {
-        email, name: name.trim(), role, approved: false, emailVerified: false, createdAt: Date.now(),
+        email: userCred.user.email,
+        name: name.trim(),
+        role,
+        approved: false,
+        emailVerified: false,
+        createdAt: Date.now(),
       });
       setCreatedUser(userCred.user);
       setStep(2);
-      success("Verification email sent! Check your inbox. 📧", 4000);
+      try {
+        await sendEmailVerification(userCred.user);
+        success("Verification email sent.");
+      } catch {
+        warning("Your profile was saved. Use Resend verification email to try again.", 6000);
+      }
     } catch (err) {
-      if (err.code === "auth/email-already-in-use") error("This email is already registered. Try logging in.", 4000);
+      if (err.code === "auth/email-already-in-use")
+        error("This email is already registered. Try logging in.", 4000);
       else error(err.message, 4000);
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleResend = async () => {
     if (!createdUser) return;
     setResending(true);
-    try { await sendEmailVerification(createdUser); success("Verification email resent! 📬", 3000); }
-    catch { error("Could not resend. Try again in a minute.", 3000); }
-    finally { setResending(false); }
+    try {
+      await sendEmailVerification(createdUser);
+      success("Verification email resent! 📬", 3000);
+    } catch {
+      error("Could not resend. Try again in a minute.", 3000);
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleCancel = async () => {
-    if (createdUser) { try { await deleteUser(createdUser); } catch {} }
-    setStep(1); setCreatedUser(null);
+    await signOut(auth);
+    setPassword("");
+    setConfirm("");
+    setStep(1);
+    setCreatedUser(null);
   };
 
-  if (step === 2) return (
-    <AuthLayout signup verified title="Check your email" subtitle={email}>
-      <p>Open the verification link we sent you. You can sign in once an administrator approves your account.</p>
-      <button className="cq-primary" onClick={() => navigate("/")}>Go to sign in <FiArrowRight/></button>
-      <button className="cq-outline" onClick={handleResend} disabled={resending}>{resending ? "Sending…" : "Resend verification email"}</button>
-      <button onClick={handleCancel}>Use a different email</button>
-    </AuthLayout>
-  );
+  if (step === 2)
+    return (
+      <AuthLayout signup verified title="Check your email" subtitle={email}>
+        <p>
+          Open the verification link we sent you. You can sign in once an administrator approves your
+          account.
+        </p>
+        <button
+          className="cq-primary"
+          onClick={async () => {
+            await signOut(auth);
+            navigate("/");
+          }}
+        >
+          Go to sign in <FiArrowRight />
+        </button>
+        <button className="cq-outline" onClick={handleResend} disabled={resending}>
+          {resending ? "Sending…" : "Resend verification email"}
+        </button>
+        <button onClick={handleCancel}>Use a different email</button>
+      </AuthLayout>
+    );
 
   return (
     <AuthLayout signup title="Create your account" subtitle="Choose how you’ll use CloudQuiz">
       <div className="cq-roles">
-        <button aria-pressed={role === "student"} onClick={() => setRole("student")}><FiBookOpen/>Student</button>
-        <button aria-pressed={role === "teacher"} onClick={() => setRole("teacher")}><FiUsers/>Teacher</button>
+        <button aria-pressed={role === "student"} onClick={() => setRole("student")}>
+          <FiBookOpen />
+          Student
+        </button>
+        <button aria-pressed={role === "teacher"} onClick={() => setRole("teacher")}>
+          <FiUsers />
+          Teacher
+        </button>
       </div>
       <form onSubmit={handleSignup}>
-        <Field label="Full name" autoComplete="name" placeholder="Your name" value={name} onChange={setName}/>
-        <Field label="Email address" type="email" autoComplete="email" placeholder="you@university.edu" value={email} onChange={setEmail}/>
-        <Field label="Password" type="password" autoComplete="new-password" placeholder="At least 6 characters" value={password} onChange={setPassword}/>
-        {password && <div className="cq-strength">
-          {[1,2,3,4].map(i => <span key={i} style={{background: i <= pwStrength ? pwColor : "var(--line)"}} />)}
-          {pwLabel}
-        </div>}
-        <Field label="Confirm password" type="password" autoComplete="new-password" placeholder="Repeat your password" value={confirm} onChange={setConfirm}/>
-        <button className="cq-primary" disabled={loading}>{loading ? "Creating account…" : "Create account"}<FiArrowRight/></button>
+        <Field
+          label="Full name"
+          autoComplete="name"
+          placeholder="Your name"
+          value={name}
+          onChange={setName}
+        />
+        <Field
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          placeholder="you@university.edu"
+          value={email}
+          onChange={setEmail}
+        />
+        <Field
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          placeholder="At least 6 characters"
+          value={password}
+          onChange={setPassword}
+        />
+        {password && (
+          <div className="cq-strength">
+            {[1, 2, 3, 4].map((i) => (
+              <span key={i} style={{ background: i <= pwStrength ? pwColor : "var(--line)" }} />
+            ))}
+            {pwLabel}
+          </div>
+        )}
+        <Field
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Repeat your password"
+          value={confirm}
+          onChange={setConfirm}
+        />
+        <button className="cq-primary" disabled={loading}>
+          {loading ? "Creating account…" : "Create account"}
+          <FiArrowRight />
+        </button>
       </form>
       <p className="cq-note">Email verification and admin approval required.</p>
-      <p className="cq-note">Already registered? <button onClick={() => navigate("/")}>Sign in</button></p>
+      <p className="cq-note">
+        Already registered? <button onClick={() => navigate("/")}>Sign in</button>
+      </p>
     </AuthLayout>
   );
 }

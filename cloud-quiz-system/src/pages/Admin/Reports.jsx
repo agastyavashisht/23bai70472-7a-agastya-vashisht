@@ -2,8 +2,9 @@ import { useState } from "react";
 import { FiTrash2, FiFileText, FiFlag } from "react-icons/fi";
 import { collection, doc, getDocs, writeBatch } from "firebase/firestore";
 import { db } from "../../firebase/firebase";
-import { at, date } from "../Student/Workspace";
-import { Filter, Search, Identity, Metrics, when, stats, matches, percent, plural } from "./Elements";
+import { at, date, useClock } from "../Student/workspaceTools";
+import { Filter, Search, Identity, Metrics } from "./Elements";
+import { when, stats, matches, percent, plural } from "./metrics";
 
 export function Activity({ attempts }) {
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -37,7 +38,8 @@ export function Activity({ attempts }) {
 export function Quizzes({ quizzes, people, ask, busy }) {
   const [term, search] = useState(""),
     [filter, change] = useState("all");
-  const closed = (q) => q.deadline && at(q.deadline) <= Date.now();
+  const now = useClock();
+  const closed = (q) => q.deadline && at(q.deadline) <= now;
   const list = quizzes.filter((q) => {
     const user = people.get(q.createdBy);
     return (
@@ -90,7 +92,9 @@ export function Quizzes({ quizzes, people, ask, busy }) {
             <FiFileText />
           </span>
           <div className="grow">
-            <h3>{q.title}</h3>
+            <h3>
+              {q.title} {q.status === "draft" && <small> · Draft</small>}
+            </h3>
             <p>
               {q.topic} · {q.duration} min · {q.aiGenerated ? "AI generated" : "Manual"}
             </p>

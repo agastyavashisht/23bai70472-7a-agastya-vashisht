@@ -13,8 +13,9 @@ import {
   updateQuestion,
   deleteQuestion,
 } from "../../services/quizService";
+import { getTeacherSubjects } from "../../services/subjectService";
 import Desk, { Field } from "./Desk";
-import { at } from "../Student/Workspace";
+import { at } from "../Student/workspaceTools";
 
 export function QuestionForm({ initial, onSave, cancel, busy }) {
   const [q, set] = useState(
@@ -119,6 +120,15 @@ export default function EditQuiz() {
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState("");
   const [duration, setDuration] = useState(30);
+  const [singleAttempt, setSingleAttempt] = useState(false);
+  const [draft, setDraft] = useState(true);
+  const [subjects, list] = useState([]);
+  const [subjectId, choose] = useState("");
+  useEffect(() => {
+    getTeacherSubjects(currentUser.uid)
+      .then(list)
+      .catch(() => list(null));
+  }, [currentUser.uid]);
   const [generated, setGenerated] = useState(false);
   const [deadline, setDeadline] = useState("");
   const [questions, set] = useState([]);
@@ -134,6 +144,9 @@ export default function EditQuiz() {
       const items = await getQuizQuestions(quizId);
       if (!live) return;
       setGenerated(!!q.aiGenerated);
+      setSingleAttempt(!!q.singleAttempt);
+      setDraft(q.status === "draft");
+      choose(q.subjectId || "");
       setTitle(q.title);
       setTopic(q.topic);
       setDuration(q.duration);
@@ -151,7 +164,7 @@ export default function EditQuiz() {
     return () => {
       live = false;
     };
-  }, [quizId, currentUser.uid]);
+  }, [quizId, currentUser.uid, error, navigate]);
   async function run(fn) {
     if (busy) return;
     block(true);
@@ -164,17 +177,29 @@ export default function EditQuiz() {
     }
   }
   function save(e) {
+    const publish = e.nativeEvent.submitter?.value === "publish";
     e.preventDefault();
     run(async () => {
+      if (singleAttempt && !deadline) throw Error("Choose a deadline for the exam.");
       const info = {
+        singleAttempt,
         title: title.trim(),
+        subjectId: subjectId || null,
         topic: topic.trim(),
         duration: Number(duration),
         deadline: deadline ? new Date(deadline).getTime() : null,
       };
       if (quizId) {
-        await updateQuiz(quizId, info);
-        success("Quiz details saved.");
+        if (publish) {
+          if (!questions.length || edit) throw Error("Save your questions before publishing.");
+          if (info.deadline && info.deadline <= Date.now()) throw Error("Choose a future deadline.");
+          await updateQuiz(quizId, { ...info, status: "published", publishedAt: Date.now() });
+          setDraft(false);
+          success("Published. Students can now start this quiz.");
+        } else {
+          await updateQuiz(quizId, info);
+          success("Quiz details saved.");
+        }
       } else {
         const id = await createQuiz({ ...info, createdBy: currentUser.uid });
         navigate("/teacher/edit/" + id);
@@ -225,6 +250,31 @@ export default function EditQuiz() {
           <div className="composegrid">
             <form className="paper stack" onSubmit={save}>
               <h2>Quiz details</h2>
+              {quizId && (
+                <p>
+                  {draft
+                    ? "Draft · Hidden from students until you publish."
+                    : "Published · Changes apply to new attempts."}
+                </p>
+              )}
+              <Field
+                as="select"
+                label="Subject (optional)"
+                value={subjectId}
+                change={choose}
+                disabled={!subjects}
+              >
+                <option value="">No subject</option>
+                {subjectId && !subjects?.some((s) => s.id === subjectId) && (
+                  <option value={subjectId}>Current subject</option>
+                )}
+                {subjects?.map((s) => (
+                  <option value={s.id} key={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Field>
+              {!subjects && <p>Subjects unavailable. You can still save the quiz.</p>}
               <Field
                 label="Quiz title"
                 change={setTitle}
@@ -250,15 +300,56 @@ export default function EditQuiz() {
                 required
               />
               <Field
-                label="Deadline (optional)"
+                label={singleAttempt ? "Exam deadline" : "Deadline (optional)"}
+                required={singleAttempt}
                 change={setDeadline}
                 value={deadline}
                 type="datetime-local"
                 min={quizId ? undefined : localTime(Date.now())}
               />
+              <label>
+                Assessment type
+                <select
+                  value={singleAttempt ? "exam" : "practice"}
+                  onChange={(e) => setSingleAttempt(e.target.value === "exam")}
+                >
+                  <option value="practice">Practice · Retakes allowed</option>
+                  <option value="exam">Exam · One attempt</option>
+                </select>
+              </label>
+              <p>
+                {singleAttempt
+                  ? "Scores appear on submission. Answer review opens at the deadline set when the student starts."
+                  : "Students can review answers after submitting and try again."}
+              </p>
               <button disabled={busy} className="solid">
                 {quizId ? "Save details" : "Create and add questions"}
               </button>
+              {quizId &&
+                (draft ? (
+                  <button
+                    className="solid"
+                    value="publish"
+                    disabled={busy || !!edit || !questions.length}
+                  >
+                    Publish quiz
+                  </button>
+                ) : (
+                  <button
+                    className="outline"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await updateQuiz(quizId, { status: "draft" });
+                        setDraft(true);
+                        success("Hidden from new attempts.");
+                      })
+                    }
+                  >
+                    Return to draft
+                  </button>
+                ))}
               {quizId && (
                 <button
                   type="button"
@@ -323,6 +414,10 @@ export default function EditQuiz() {
                         onClick={() => {
                           if (window.confirm("Delete this question?"))
                             run(async () => {
+                              if (questions.length === 1 && !draft) {
+                                await updateQuiz(quizId, { status: "draft" });
+                                setDraft(true);
+                              }
                               await deleteQuestion(quizId, q.id);
                               set(questions.filter((x) => x.id !== q.id));
                             });

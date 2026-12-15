@@ -5,7 +5,7 @@ import Conversation from "./Conversation";
 export default function AskTeacher() {
   const [teachers, setTeachers] = useState(null);
   useEffect(() => {
-    getAllUsers()
+    getAllUsers("teacher")
       .then((users) => setTeachers(users.filter((u) => u.role === "teacher")))
       .catch(() => setTeachers(false));
   }, []);

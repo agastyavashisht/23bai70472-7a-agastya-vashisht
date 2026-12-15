@@ -1,9 +1,40 @@
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { apiFetch } from "../../services/api";
+import { Link, useSearchParams } from "react-router-dom";
 import Workspace from "./Workspace";
 import AITutor from "../../components/AITutor";
 
 export default function Result() {
-  const { state } = useLocation();
+  const [params] = useSearchParams();
+  const id = params.get("attempt");
+  const [state, set] = useState(null);
+  const [issue, fail] = useState("");
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    apiFetch("/api/exams/results/" + encodeURIComponent(id))
+      .then((v) => {
+        if (live) set({ ...v, id });
+      })
+      .catch((e) => {
+        if (live) fail(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  if (id && state?.id !== id)
+    return (
+      <Workspace active="analytics" title="Results">
+        <p>{issue || "Loading your result…"}</p>
+        {issue && (
+          <>
+            <button onClick={() => window.location.reload()}>Retry</button>
+            <Link to="/student?tab=analytics">Attempt history</Link>
+          </>
+        )}
+      </Workspace>
+    );
   if (!state)
     return (
       <Workspace active="analytics" title="Results">
@@ -11,7 +42,8 @@ export default function Result() {
       </Workspace>
     );
   const { questions = [], answers = {}, score, total, quizTitle } = state;
-  const percent = total ? Math.round((score * 100) / total) : 0;
+  const percent = total ? Number(((score * 100) / total).toFixed(1)) : 0;
+  const passed = total > 0 && score * 2 >= total;
   const grade =
     percent >= 90
       ? "A+"
@@ -21,7 +53,7 @@ export default function Result() {
           ? "B"
           : percent >= 60
             ? "C"
-            : percent >= 50
+            : passed
               ? "D"
               : "F";
   return (
@@ -33,7 +65,7 @@ export default function Result() {
             {percent}% · Grade {grade}
           </h2>
           <p>
-            {score} of {total} correct · {percent >= 50 ? "Passed" : "Below pass mark"}
+            {score} of {total} correct · {passed ? "Passed" : "Below pass mark"}
           </p>
         </div>
         <Link className="solid" to="/student?tab=analytics">
@@ -42,6 +74,14 @@ export default function Result() {
       </section>
       <section className="paper">
         <h2>Answer review</h2>
+        {state.reviewPending ? (
+          <p>
+            Answers and explanations will be available on {new Date(state.reviewAfter).toLocaleString()}
+            . Reopen this result from your progress page then.
+          </p>
+        ) : (
+          !questions.length && <p>No question review was recorded for this attempt.</p>
+        )}
         {questions.map((q, i) => {
           const selected = answers[q.id];
           const correct = Number(selected) === Number(q.correctIndex);

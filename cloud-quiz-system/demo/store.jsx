@@ -1,0 +1,331 @@
+import { createContext } from "react";
+import { begin, checkpoint, grade, publicSession } from "../backend/examLogic";
+export const auth = {},
+  db = {},
+  AuthContext = createContext({});
+let serial = 200;
+const id = () => String(++serial),
+  now = Date.now(),
+  day = 86400000;
+const names = [
+  "Riya Shah",
+  "Aditya Roy",
+  "Meera Das",
+  "Aarav Seth",
+  "Ira Jain",
+  "Maya Sen",
+  "Nisha Gupta",
+  "Kabir Rao",
+  "Anil Shah",
+  "Leena Khanna",
+  "Neha Rana",
+  "Avni Joshi",
+  "Shiv Patel",
+  "Yash Singh",
+  "Amir Khan",
+  "Nitin Pal",
+];
+const people = names.map((name, i) => ({
+  id: "s" + i,
+  displayName: name,
+  email: name.toLowerCase().replace(" ", ".") + "@example.edu",
+  role: "student",
+}));
+
+const pool = [
+  [
+    "Which device forwards packets between different networks?",
+    "Router",
+    "Hub",
+    "Repeater",
+    "Bridge",
+    "Routers use network-layer addresses to select a path.",
+  ],
+  [
+    "Which protocol provides reliable, ordered delivery?",
+    "TCP",
+    "UDP",
+    "ARP",
+    "ICMP",
+    "TCP uses acknowledgments and sequence numbers.",
+  ],
+  [
+    "Which service resolves a domain name to an IP address?",
+    "DNS",
+    "FTP",
+    "SMTP",
+    "DHCP",
+    "DNS maps names to records including IP addresses.",
+  ],
+  [
+    "Which layer uses MAC addresses?",
+    "Data link",
+    "Application",
+    "Transport",
+    "Physical",
+    "Ethernet frames use MAC addresses.",
+  ],
+  ["How many bits are in an IPv4 address?", "32", "16", "48", "128", "IPv4 uses four octets."],
+  ["What is the default HTTPS port?", "443", "21", "22", "80", "HTTPS normally uses port 443."],
+  [
+    "What identifies an application endpoint in TCP?",
+    "Port",
+    "MAC address",
+    "Cable",
+    "Subnet mask",
+    "Ports help route data to applications.",
+  ],
+  [
+    "Which tool tests network reachability?",
+    "Ping",
+    "Zip",
+    "Sort",
+    "Print",
+    "Ping sends ICMP echo requests.",
+  ],
+];
+function question(i) {
+  const row = pool[i % pool.length],
+    opts = row.slice(1, 5),
+    correctIndex = i % 4;
+  opts.splice(correctIndex, 0, opts.shift());
+  return {
+    id: id(),
+    questionText: row[0],
+    options: opts,
+    correctIndex,
+    explanation: row[5],
+    difficulty: ["easy", "medium", "hard"][i % 3],
+  };
+}
+
+export const users = [
+  ...["teacher", "student", "admin"].map((role, i) => ({
+    id: role,
+    name: ["Dr. Mehra", "Ananya Patel", "Arun Jain"][i],
+    displayName: ["Dr. Mehra", "Ananya Patel", "Arun Jain"][i],
+    email: role + "@example.edu",
+    role,
+  })),
+  ...people,
+].map((u, i) => ({ ...u, approved: i < 16, createdAt: now - day * (20 - i) }));
+export const signOut = async () =>
+  location.protocol === "file:" ? location.reload() : location.assign("/");
+export const getApp = () => ({ options: {} }),
+  initializeApp = () => ({}),
+  initializeAuth = () => ({}),
+  inMemoryPersistence = {},
+  deleteApp = async () => {},
+  deleteUser = async () => {},
+  sendEmailVerification = async () => {},
+  createUserWithEmailAndPassword = async () => ({ user: { uid: id() } });
+export const loadFaceDetectionModel = async () => false,
+  detectFaces = async () => [],
+  analyzeSuspiciousActivity = () => ({});
+const subjects = [
+  {
+    id: "cs",
+    name: "Computer networks",
+    description: "Network protocols and the internet",
+    createdBy: "teacher",
+    colorIndex: 1,
+    createdAt: now - day * 30,
+  },
+];
+const units = {
+  cs: [{ id: "unit", name: "Network basics", content: "IP addresses, TCP and DNS", unitNumber: 1 }],
+};
+const quizzes = ["Network fundamentals", "Internet protocols", "Routing practice"].map((title, i) => ({
+  id: "q" + i,
+  title,
+  topic: "Computer networks",
+  subjectId: "cs",
+  unitId: "unit",
+  createdBy: "teacher",
+  createdAt: now - day * (i + 2),
+  duration: 20,
+  deadline: now + day * (i + 1),
+  status: i === 2 ? "draft" : "published",
+}));
+const attempts = people
+  .slice(0, 10)
+  .map((u, i) => ({
+    id: id(),
+    studentId: u.id,
+    quizId: "q0",
+    teacherId: "teacher",
+    quizTitle: quizzes[0].title,
+    total: 8,
+    score: 3 + (i % 6),
+    submittedAt: now - i * 3600000,
+    suspiciousActivity: i === 2,
+    activityCount: i === 2 ? 6 : 0,
+  }));
+const data = {
+  users,
+  quizzes,
+  attempts,
+  announcements: [],
+  studyGroups: [{ id: "group", name: "Networks study group", createdBy: "student", createdAt: now }],
+};
+for (const q of quizzes)
+  data["quizzes/" + q.id + "/questions"] = Array.from({ length: 8 }, (_, i) => question(i));
+const rows = (ref) => (data[ref.path] ??= []);
+const listeners = new Set(),
+  notify = () => listeners.forEach((fn) => fn());
+export const collection = (_, ...parts) => ({ path: parts.join("/") }),
+  doc = (_, ...parts) => ({ path: parts.slice(0, -1).join("/"), id: parts.at(-1) });
+export const serverTimestamp = () => Date.now(),
+  where = (key, op, value) => (a) =>
+    a.filter((r) =>
+      op === "array-contains"
+        ? r[key]?.includes(value)
+        : op === "in"
+          ? value.includes(r[key])
+          : r[key] === value,
+    ),
+  orderBy = (key, dir) => (a) => a.sort((x, y) => (x[key] - y[key]) * (dir === "desc" ? -1 : 1)),
+  limit = (n) => (a) => a.slice(0, n),
+  query = (ref, ...ops) => ({ ...ref, ops });
+function snapshot(ref) {
+  if (ref.id) {
+    const value = rows(ref).find((v) => v.id === ref.id);
+    return { id: ref.id, ref, exists: () => !!value, data: () => value && structuredClone(value) };
+  }
+  const list = (ref.ops || []).reduce((a, fn) => fn(a), [...rows(ref)]);
+  const docs = list.map((v) => snapshot({ path: ref.path, id: v.id }));
+  return { docs, empty: !docs.length, size: docs.length, forEach: (fn) => docs.forEach(fn) };
+}
+export const getDocs = async (ref) => snapshot(ref),
+  getDoc = getDocs;
+export function onSnapshot(ref, callback) {
+  const fn = () => callback(snapshot(ref));
+  listeners.add(fn);
+  fn();
+  return () => listeners.delete(fn);
+}
+function write(ref, value, merge) {
+  const list = rows(ref),
+    i = list.findIndex((v) => v.id === ref.id);
+  if (value === null) {
+    if (i >= 0) list.splice(i, 1);
+  } else list[i < 0 ? list.length : i] = { ...(merge && list[i]), ...value, id: ref.id };
+  notify();
+  return ref;
+}
+export const addDoc = async (ref, v) => write({ ...ref, id: id() }, v),
+  setDoc = async (ref, v, opt) => write(ref, v, opt?.merge),
+  updateDoc = async (ref, v) => write(ref, v, true),
+  deleteDoc = async (ref) => write(ref, null);
+export function writeBatch() {
+  const ops = [];
+  return {
+    update: (r, v) => ops.push(() => write(r, v, true)),
+    delete: (r) => ops.push(() => write(r, null)),
+    set: (r, v) => ops.push(() => write(r, v)),
+    commit: async () => ops.forEach((fn) => fn()),
+  };
+}
+const sessions = new Map(),
+  reviews = new Map(),
+  drafts = new Map();
+export async function examRequest(quizId, action, input = {}) {
+  const t = Date.now();
+  let s = sessions.get(quizId);
+  const completed = attempts.find(
+    (a) => a.quizId === quizId && a.studentId === "student" && a.reviewAfter,
+  );
+  if (completed && quizzes.find((q) => q.id === quizId)?.singleAttempt)
+    return { resultId: completed.id };
+  if (input.id && reviews.has(input.id)) return { resultId: input.id };
+  if (!s && action === "start")
+    s = begin(
+      quizzes.find((q) => q.id === quizId),
+      structuredClone(data["quizzes/" + quizId + "/questions"] || []),
+      "student",
+      id(),
+      t,
+    );
+  if (!s) throw Error("Restart the practice quiz.");
+  s = checkpoint(s, input, t);
+  sessions.set(quizId, s);
+  if (action === "submit" || t >= s.endsAt) {
+    const result = grade(s, t);
+    attempts.push({ ...result.attempt, id: s.id });
+    reviews.set(s.id, { ...result.attempt, ...result.review });
+    sessions.delete(quizId);
+    notify();
+    return { resultId: s.id };
+  }
+  return publicSession(s, t);
+}
+export async function apiFetch(path, options = {}) {
+  const [, , service, key, action, item] = path.split("/");
+  const body = typeof options.body === "string" ? JSON.parse(options.body) : {};
+  const method = options.method || "GET";
+  if (service === "exams" && key === "results" && reviews.has(action)) {
+    const r = reviews.get(action);
+    return r.reviewAfter > Date.now() ? { ...r, questions: [], answers: {}, reviewPending: true } : r;
+  }
+  if (service === "subjects") {
+    if (!key && method === "POST") {
+      const subjectId = id();
+      subjects.push({ ...body, id: subjectId, createdBy: "teacher", createdAt: Date.now() });
+      units[subjectId] = (body.units || []).map((unit) => ({ ...unit, id: id() }));
+      return { subjectId };
+    }
+    if (!key || key === "all") return { subjects: [...subjects] };
+    const list = units[key] || [];
+    if (action === "detail")
+      return {
+        subject: subjects.find((x) => x.id === key),
+        units: list,
+        quizzes: quizzes.filter((q) => q.subjectId === key && q.status !== "draft"),
+      };
+    if (action === "units" && method === "GET") return { units: [...list] };
+    if (action === "units" && method === "POST") {
+      const unitId = id();
+      list.push({ ...body, id: unitId });
+      return { unitId };
+    }
+    if (method === "PUT")
+      Object.assign(
+        list.find((u) => u.id === item),
+        body,
+      );
+    if (method === "DELETE") {
+      const a = item ? list : subjects;
+      const i = a.findIndex((u) => u.id === (item || key));
+      if (i >= 0) a.splice(i, 1);
+    }
+    return {};
+  }
+  if (service === "ai" && key === "drafts")
+    return { drafts: [...drafts.values()].filter((q) => q.quizId === action) };
+  if (service === "ai" && key === "generate-quiz") {
+    const questions = Array.from({ length: Math.min(50, body.count || 5) }, (_, i) => question(i));
+    for (const q of questions) drafts.set(q.id, { ...q, quizId: body.quizId });
+    return { questions };
+  }
+  if (service === "ai" && key?.startsWith("publish")) {
+    const ids = [];
+    for (const { draftId, edits } of body.questions || [body]) {
+      const q = drafts.get(draftId);
+      if (!q) continue;
+      await addDoc(collection(db, "quizzes", body.quizId, "questions"), { ...q, ...edits });
+      ids.push({ draftId });
+      drafts.delete(draftId);
+    }
+    return { ids, published: ids.length };
+  }
+  if (key === "reject-question") {
+    drafts.delete(body.draftId);
+    return {};
+  }
+  if (key === "tutor") {
+    const message =
+      body.explanation || "Practice mode uses sample questions. Sign in to use the live AI tutor.";
+    return { answer: message, response: message, reply: message };
+  }
+  throw Error("This feature requires a live account. No data was sent.");
+}

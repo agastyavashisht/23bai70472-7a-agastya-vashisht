@@ -1,94 +1,88 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ── Helper functions ──────────────────────────────────────
-    function isSignedIn() {
-      return request.auth != null;
+    function signedIn() {
+      return request.auth != null && !(request.auth.token.email in
+        ['admin@quiz.com','student@quiz.com','teacher@quiz.com']);
     }
-
-    function getUserData() {
+    function profile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
-
-    function isTeacher() {
-      return isSignedIn() && getUserData().role == 'teacher';
+    function active() {
+      return signedIn() && request.auth.token.email_verified == true && profile().approved == true;
     }
-
-    function isAdmin() {
-      return isSignedIn() && getUserData().role == 'admin';
+    function role(name) { return active() && profile().role == name; }
+    function admin() { return role('admin'); }
+    function manages(id) {
+      return admin() || (role('teacher') &&
+        get(/databases/$(database)/documents/quizzes/$(id)).data.createdBy == request.auth.uid);
     }
-
-    function isTeacherOrAdmin() {
-      return isTeacher() || isAdmin();
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow read: if admin() || (role('teacher') && resource.data.role == 'student')
+        || (role('student') && resource.data.role == 'teacher' && resource.data.approved == true);
+      allow create: if (signedIn() && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['email','name','role','approved','emailVerified','createdAt']) &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.role in ['student','teacher'] && request.resource.data.approved == false)
+        || (admin() && request.resource.data.role == 'teacher');
+      allow update: if admin() && resource.data.role != 'admin' &&
+        request.resource.data.role in ['student','teacher'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','approved']);
+      allow delete: if admin() && resource.data.role != 'admin';
     }
-
-    function isApprovedStudent() {
-      return isSignedIn() && getUserData().role == 'student' && getUserData().approved == true;
+    match /quizzes/{qid} {
+      allow read: if active();
+      allow create: if role('teacher') && request.resource.data.createdBy == request.auth.uid;
+      allow update: if manages(qid) && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if manages(qid);
+      match /questions/{id} { allow read, write: if manages(qid); }
+      match /ai_drafts/{id} { allow read, delete: if manages(qid); }
     }
-
-    // ── Users ─────────────────────────────────────────────────
-    match /users/{userId} {
-      allow read: if isSignedIn();
-      allow write: if request.auth.uid == userId || isAdmin();
+    // Exam keys, session progress, answer reviews and all grade writes use the server.
+    match /attempts/{id} {
+      allow read: if admin() || (role('student') && resource.data.studentId == request.auth.uid)
+        || (role('teacher') && manages(resource.data.quizId));
     }
-
-    // ── Subjects & Units ──────────────────────────────────────
-    match /subjects/{subjectId} {
-      allow read: if isSignedIn();
-      allow create: if isTeacherOrAdmin();
-      allow update, delete: if isTeacherOrAdmin() &&
-        resource.data.createdBy == request.auth.uid;
-
-      match /units/{unitId} {
-        allow read: if isSignedIn();
-        allow write: if isTeacherOrAdmin();
+    match /studentGoals/{uid} {
+      allow read, write: if role('student') && request.auth.uid == uid;
+    }
+    match /announcements/{id} {
+      allow read: if active();
+      allow create: if admin() && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if admin();
+    }
+    match /messages/{id} {
+      allow read: if active() && request.auth.uid in resource.data.participants;
+      allow create: if active() && request.resource.data.senderId == request.auth.uid &&
+        request.resource.data.participants == [request.auth.uid, request.resource.data.receiverId] &&
+        request.resource.data.text is string && request.resource.data.text.size() > 0 &&
+        request.resource.data.text.size() <= 4000 && request.resource.data.timestamp == request.time &&
+        validContact(request.resource.data.receiverId);
+      allow update: if active() && resource.data.receiverId == request.auth.uid &&
+        request.auth.uid in resource.data.participants && request.resource.data.read == true &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      function validContact(id) {
+        let other = get(/databases/$(database)/documents/users/$(id)).data;
+        return other.approved == true && ((role('teacher') && other.role == 'student')
+          || (role('student') && other.role == 'teacher'));
       }
     }
-
-    // ── Quizzes ───────────────────────────────────────────────
-    match /quizzes/{quizId} {
-      allow read: if isSignedIn();
-      allow create: if isTeacherOrAdmin();
-      allow update, delete: if isTeacherOrAdmin() &&
-        resource.data.createdBy == request.auth.uid;
-
-      match /questions/{questionId} {
-        allow read: if isSignedIn();
-        allow write: if isTeacherOrAdmin();
-      }
-
-      match /ai_drafts/{draftId} {
-        allow read, write: if isTeacherOrAdmin();
+    // Study groups are public to approved students, distinct from private messages.
+    match /studyGroups/{id} {
+      allow read: if role('student');
+      allow create: if role('student') && request.resource.data.createdBy == request.auth.uid;
+      match /messages/{mid} {
+        allow read: if role('student');
+        allow create: if role('student') && request.resource.data.userId == request.auth.uid &&
+          request.resource.data.text is string && request.resource.data.text.size() <= 4000 &&
+          request.resource.data.timestamp == request.time;
       }
     }
-
-    // ── Quiz Attempts (student results) ───────────────────────
-    match /attempts/{attemptId} {
-      allow read: if isSignedIn() && (
-        resource.data.studentId == request.auth.uid || isTeacherOrAdmin()
-      );
-      allow create: if isApprovedStudent();
-      allow update: if isApprovedStudent() &&
-        resource.data.studentId == request.auth.uid;
+    match /subjects/{id} {
+      allow read: if active();
+      match /units/{unit} { allow read: if active(); }
     }
-
-    // ── Tutor interactions ────────────────────────────────────
-    match /tutor_interactions/{docId} {
-      allow read: if isTeacherOrAdmin();
-      allow create: if isApprovedStudent();
-    }
-
-    // ── Goals ─────────────────────────────────────────────────
-    match /goals/{goalId} {
-      allow read, write: if isSignedIn() &&
-        (resource == null || resource.data.userId == request.auth.uid);
-    }
-
-    // ── Study Groups ──────────────────────────────────────────
-    match /studyGroups/{groupId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
-    }
+    match /tutor_interactions/{id} { allow read: if admin(); }
   }
 }

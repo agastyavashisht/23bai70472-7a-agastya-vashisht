@@ -1,24 +1,25 @@
-import { useEffect, useState, useContext, useRef } from "react";
+import { useCallback, useEffectEvent, useEffect, useState, useContext, useRef } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { addDoc, collection } from "firebase/firestore";
-import { db } from "../../firebase/firebase";
+import { examRequest } from "../../services/api";
 import { AuthContext } from "../../context/AuthContext";
 import { ToastContext } from "../../context/ToastContext";
-import { getQuizById, getQuizQuestions } from "../../services/quizService";
+
 import {
   loadFaceDetectionModel,
   detectFaces,
   analyzeSuspiciousActivity,
-  captureSnapshot,
 } from "../../utils/aiMonitoring";
 import { FiClock, FiBookmark } from "react-icons/fi";
-import { date, useStudentTheme } from "./Workspace";
+import { date, useStudentTheme } from "./workspaceTools";
 
 export default function QuizAttempt() {
   const { quizId } = useParams();
+  return <Attempt key={quizId} quizId={quizId} />;
+}
+function Attempt({ quizId }) {
   const navigate = useNavigate();
   const { currentUser } = useContext(AuthContext);
-  const { success, error, warning, info } = useContext(ToastContext);
+  const { error, warning } = useContext(ToastContext);
 
   const videoRef = useRef(null);
 
@@ -31,7 +32,7 @@ export default function QuizAttempt() {
   const [timeLeft, setTimeLeft] = useState(0);
 
   const [activityCount, setActivityCount] = useState(0);
-  const [flagged, setFlagged] = useState(false);
+  const previousAnalysis = useRef({});
   const [cameraError, setCameraError] = useState(false);
 
   // Report and comment states
@@ -57,58 +58,191 @@ export default function QuizAttempt() {
   const [submitting, setSubmitting] = useState(false);
   const [submitFailed, setSubmitFailed] = useState(false);
 
-  /* ================= LOAD QUIZ ================= */
+  const [issue, setIssue] = useState("");
+  const [sync, setSync] = useState("Saved");
+  const sessionKey = "cq:exam:" + currentUser.uid + ":" + quizId;
+  const revision = useRef(0);
+  const active = useRef(true);
+  const end = useRef(0);
+  const saveTimer = useRef();
+  const lastSent = useRef("");
+  const result = useCallback(
+    (id) => {
+      if (!active.current) return;
+      active.current = false;
+      clearTimeout(saveTimer.current);
+      sessionStorage.removeItem(sessionKey);
+      navigate("/result?attempt=" + encodeURIComponent(id), { replace: true });
+    },
+    [navigate, sessionKey],
+  );
   useEffect(() => {
-    const loadQuiz = async () => {
+    let live = true;
+    active.current = true;
+    async function load() {
       try {
-        const quiz = await getQuizById(quizId);
-        const questionData = await getQuizQuestions(quizId);
-
-        // Block if deadline passed
-        if (quiz?.deadline && Date.now() > quiz.deadline) {
-          error("This quiz has expired and is no longer available.", 5000);
-          navigate("/student");
+        const data = await examRequest(quizId, "start", { id: sessionStorage.getItem(sessionKey) });
+        if (!live) return;
+        if (data.resultId) {
+          result(data.resultId);
           return;
         }
-
-        if (!quiz || !questionData.length) {
-          setLoading(false);
-          return;
+        sessionStorage.setItem(sessionKey, data.id);
+        revision.current = data.revision;
+        const p = data.progress;
+        setAnswers(p.answers || {});
+        setIndex(p.index || 0);
+        setConfidence(p.confidence || {});
+        setReportedQuestions(p.reportedQuestions || {});
+        setQuestionComments(p.questionComments || {});
+        setMarked(p.marked || {});
+        setActivityCount(p.activityCount || 0);
+        setAiDetections(p.aiDetections || []);
+        end.current = Date.now() + data.endsAt - data.serverTime;
+        setTimeLeft(Math.max(0, Math.ceil((end.current - Date.now()) / 1000)));
+        setQuestions(data.questions);
+        setQuizInfo(data);
+      } catch (e) {
+        if (live) {
+          setIssue(e.message);
+          if (e.status === 409) sessionStorage.removeItem(sessionKey);
         }
-        setQuizInfo(quiz);
-        setQuestions(questionData);
-        setTimeLeft(quiz.duration * 60);
-        setLoading(false);
-      } catch (error) {
-        console.error("Quiz load error:", error);
-        setLoading(false);
+      } finally {
+        if (live) setLoading(false);
       }
+    }
+    load();
+    return () => {
+      live = false;
+      active.current = false;
+      clearTimeout(saveTimer.current);
     };
+  }, [quizId, currentUser.uid, sessionKey, result]);
 
-    loadQuiz();
-  }, [quizId]);
-
-  /* ================= TIMER ================= */
+  const payload = useCallback(() => {
+    return {
+      id: quizInfo.id,
+      revision: ++revision.current,
+      answers,
+      marked,
+      index,
+      confidence,
+      questionComments,
+      reportedQuestions,
+      activityCount,
+      aiDetections,
+      aiMonitoringEnabled: aiMonitoringActive,
+    };
+  }, [
+    quizInfo,
+    answers,
+    marked,
+    index,
+    confidence,
+    questionComments,
+    reportedQuestions,
+    activityCount,
+    aiDetections,
+    aiMonitoringActive,
+  ]);
   useEffect(() => {
-    if (!quizInfo) return;
-
-    if (timeLeft <= 0) {
-      handleSubmit();
+    if (!quizInfo || submittingRef.current || submitFailed) return;
+    const draft = payload();
+    const encoded = JSON.stringify({ ...draft, revision: 0 });
+    if (encoded === lastSent.current) {
+      setSync("Saved");
       return;
     }
+    if (!lastSent.current) {
+      lastSent.current = encoded;
+      return;
+    }
+    setSync("Saving…");
+    async function save() {
+      if (!active.current || submittingRef.current) return;
+      try {
+        lastSent.current = "pending";
+        const response = await examRequest(quizId, "save", draft);
+        if (response.resultId) {
+          result(response.resultId);
+          return;
+        }
+        if (draft.revision !== revision.current) return;
+        if (response.revision !== draft.revision) {
+          setSync("Newer answers in another tab. Reload to resume.");
+          return;
+        }
+        lastSent.current = encoded;
+        setSync("Saved");
+      } catch (e) {
+        if (active.current && !submittingRef.current && draft.revision === revision.current) {
+          if (e.status >= 400 && e.status < 500 && e.status !== 429) {
+            setSync(e.message);
+            return;
+          }
+          setSync("Not saved yet. Reconnecting…");
+          saveTimer.current = setTimeout(save, 2500);
+        }
+      }
+    }
+    saveTimer.current = setTimeout(save, 220);
+    return () => clearTimeout(saveTimer.current);
+  }, [
+    quizInfo,
+    index,
+    answers,
+    marked,
+    confidence,
+    questionComments,
+    reportedQuestions,
+    activityCount,
+    aiDetections,
+    aiMonitoringActive,
+    submitFailed,
+    payload,
+    quizId,
+    result,
+  ]);
 
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => prev - 1);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [timeLeft, quizInfo]);
-
+  useEffect(() => {
+    if (!quizInfo) return;
+    const tick = () => setTimeLeft(Math.max(0, Math.ceil((end.current - Date.now()) / 1000)));
+    const timer = setInterval(tick, 500);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [quizInfo]);
+  useEffect(() => {
+    if (quizInfo && (timeLeft <= 0 || activityCount >= 10) && !hasAutoSubmittedRef.current) {
+      hasAutoSubmittedRef.current = true;
+      autoSubmit();
+    }
+  }, [timeLeft, quizInfo, activityCount]);
+  const autoSubmit = useEffectEvent(() => handleSubmit());
+  async function handleSubmit() {
+    if (!active.current || submittingRef.current || !quizInfo) return;
+    submittingRef.current = true;
+    clearTimeout(saveTimer.current);
+    setSubmitting(true);
+    setSubmitFailed(false);
+    setReview(false);
+    try {
+      const response = await examRequest(quizId, "submit", payload());
+      result(response.resultId);
+    } catch (e) {
+      if (!active.current) return;
+      submittingRef.current = false;
+      setSubmitting(false);
+      setSubmitFailed(e.status !== 413);
+      error(e.message);
+    }
+  }
   /* ================= CAMERA ================= */
   useEffect(() => {
     // Don't start camera until quiz is loaded
-    if (!quizInfo || loading) {
-      console.log("Waiting for quiz to load before starting camera");
+    if (!quizInfo || loading || import.meta.env.MODE === "demo") {
       return;
     }
 
@@ -122,7 +256,6 @@ export default function QuizAttempt() {
       if (!mounted) return;
 
       try {
-        console.log("Requesting camera access...");
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             width: { ideal: 640 },
@@ -132,10 +265,10 @@ export default function QuizAttempt() {
           audio: false,
         });
 
-        console.log("Camera access granted, stream:", stream);
-        console.log("Stream active:", stream.active);
-        console.log("Video tracks:", stream.getVideoTracks());
-
+        if (!mounted) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         // Check if video ref is available
         if (!videoRef.current) {
           console.error("Video ref is null - waiting for render");
@@ -144,7 +277,6 @@ export default function QuizAttempt() {
         }
 
         if (videoRef.current && mounted) {
-          console.log("Setting srcObject on video element");
           videoRef.current.srcObject = stream;
 
           // Set attributes
@@ -154,18 +286,10 @@ export default function QuizAttempt() {
           // Wait for video to be ready
           videoRef.current.onloadedmetadata = async () => {
             if (!mounted) return;
-            console.log("Video metadata loaded");
-            console.log(
-              "Video dimensions:",
-              videoRef.current.videoWidth,
-              "x",
-              videoRef.current.videoHeight,
-            );
 
             try {
               await videoRef.current.play();
-              console.log("Video playing successfully");
-              console.log("Video readyState:", videoRef.current.readyState);
+
               setVideoReady(true);
 
               // Load AI model and start monitoring
@@ -178,10 +302,10 @@ export default function QuizAttempt() {
           // Also try to play immediately
           try {
             await videoRef.current.play();
-            console.log("Video started playing immediately");
+
             setVideoReady(true);
-          } catch (e) {
-            console.log("Waiting for metadata before playing");
+          } catch {
+            /* The metadata callback retries playback. */
           }
         } else {
           console.error("Video ref is still null after waiting");
@@ -192,7 +316,6 @@ export default function QuizAttempt() {
         console.error("Error name:", err.name);
         console.error("Error message:", err.message);
         setCameraError(true);
-        setActivityCount((prev) => prev + 3);
 
         // Show user-friendly error message
         if (err.name === "NotAllowedError") {
@@ -209,26 +332,24 @@ export default function QuizAttempt() {
 
     return () => {
       mounted = false;
-      console.log("Cleaning up camera...");
+
       if (stream) {
         stream.getTracks().forEach((track) => {
           track.stop();
-          console.log("Camera track stopped");
         });
       }
       // Stop AI monitoring
       if (monitoringIntervalRef.current) {
         clearInterval(monitoringIntervalRef.current);
-        console.log("AI monitoring stopped");
       }
     };
-  }, [quizInfo, loading]); // Add dependencies
+  }, [quizInfo, loading, error]); // Add dependencies
 
   /* ================= AI MONITORING ================= */
-  const initializeAIMonitoring = async () => {
+  const initializeAIMonitoring = useEffectEvent(async () => {
     try {
-      console.log("Initializing AI monitoring...");
       await loadFaceDetectionModel();
+      if (!active.current) return;
       setAiMonitoringActive(true);
 
       // Start periodic face detection every 5 seconds
@@ -237,29 +358,24 @@ export default function QuizAttempt() {
           await performFaceDetection();
         }
       }, 5000);
-
-      console.log("AI monitoring initialized successfully");
     } catch (error) {
       console.error("Error initializing AI monitoring:", error);
       setAiMonitoringActive(false);
     }
-  };
+  });
 
   const performFaceDetection = async () => {
     try {
       const faces = await detectFaces(videoRef.current);
-      const analysis = analyzeSuspiciousActivity(faces, monitoringState);
+      if (!active.current || submittingRef.current) return;
+      const analysis = analyzeSuspiciousActivity(faces, previousAnalysis.current);
+      previousAnalysis.current = analysis;
 
       if (analysis.suspicious) {
-        console.log("Suspicious activity detected:", analysis.reasons);
-
-        const snapshot = captureSnapshot(videoRef.current);
-
         const detection = {
           timestamp: Date.now(),
           faceCount: analysis.faceCount,
           reasons: analysis.reasons,
-          snapshot: snapshot ? snapshot.substring(0, 100) + "..." : null,
         };
 
         setAiDetections((prev) => [...prev, detection]);
@@ -287,11 +403,18 @@ export default function QuizAttempt() {
 
   /* ================= TAB + COPY DETECTION ================= */
   useEffect(() => {
-    const handleVisibility = () => {
-      if (document.hidden) setActivityCount((prev) => prev + 1);
-    };
-
-    const handleBlur = () => setActivityCount((prev) => prev + 1);
+    if (!quizInfo || import.meta.env.MODE === "demo") return;
+    let lastLeave = 0;
+    function handleBlur() {
+      const now = Date.now();
+      if (now - lastLeave > 1200 && !submittingRef.current) {
+        setActivityCount((n) => n + 1);
+        lastLeave = now;
+      }
+    }
+    function handleVisibility() {
+      if (document.hidden) handleBlur();
+    }
     const handleCopy = () => setActivityCount((prev) => prev + 1);
     const handleRightClick = (e) => {
       e.preventDefault();
@@ -309,114 +432,7 @@ export default function QuizAttempt() {
       document.removeEventListener("copy", handleCopy);
       document.removeEventListener("contextmenu", handleRightClick);
     };
-  }, []);
-
-  /* ================= FLAG LOGIC ================= */
-  useEffect(() => {
-    if (activityCount >= 5) setFlagged(true);
-
-    if (activityCount >= 10 && !hasAutoSubmittedRef.current) {
-      hasAutoSubmittedRef.current = true; // Prevent multiple submissions
-      error("Too many suspicious activities. Auto submitting quiz.", 5000);
-      setTimeout(() => handleSubmit(), 1000); // Delay to show toast
-    }
-  }, [activityCount]);
-
-  /* ================= SUBMIT ================= */
-  const handleSubmit = async () => {
-    if (submittingRef.current || !questions.length) return;
-    submittingRef.current = true;
-    setSubmitting(true);
-    setReview(false);
-    setSubmitFailed(false);
-    let score = 0;
-
-    let correctSure = 0;
-    let wrongSure = 0;
-    let correctGuess = 0;
-    let wrongGuess = 0;
-
-    questions.forEach((q) => {
-      const selected = Number(answers[q.id]);
-      const isCorrect = selected === Number(q.correctIndex);
-      const conf = confidence[q.id];
-
-      if (isCorrect) score++;
-
-      if (isCorrect && conf === "Sure") correctSure++;
-      if (!isCorrect && conf === "Sure") wrongSure++;
-      if (isCorrect && conf === "Guess") correctGuess++;
-      if (!isCorrect && conf === "Guess") wrongGuess++;
-    });
-
-    // Prepare reported questions data
-    const reportedQuestionsData = Object.keys(reportedQuestions)
-      .filter((qId) => reportedQuestions[qId])
-      .map((qId) => {
-        const question = questions.find((q) => q.id === qId);
-        return {
-          questionId: qId,
-          questionText: question?.questionText || "",
-          reason: reportedQuestions[qId],
-        };
-      });
-
-    // Prepare comments data
-    const commentsData = Object.keys(questionComments)
-      .filter((qId) => questionComments[qId]?.trim())
-      .map((qId) => {
-        const question = questions.find((q) => q.id === qId);
-        return {
-          questionId: qId,
-          questionText: question?.questionText || "",
-          comment: questionComments[qId],
-        };
-      });
-
-    try {
-      await addDoc(collection(db, "attempts"), {
-        quizId,
-        studentId: currentUser.uid,
-        score,
-        total: questions.length,
-        submittedAt: Date.now(),
-        suspiciousActivity: flagged,
-        activityCount,
-        analysis: {
-          correctSure,
-          wrongSure,
-          correctGuess,
-          wrongGuess,
-        },
-        reportedQuestions: reportedQuestionsData,
-        comments: commentsData,
-        aiDetections: aiDetections,
-        aiMonitoringEnabled: aiMonitoringActive,
-      });
-    } catch {
-      submittingRef.current = false;
-      setSubmitting(false);
-      setSubmitFailed(true);
-      error("Could not submit. Please retry.");
-      return;
-    }
-    success(`Quiz submitted! Score: ${score}/${questions.length}`, 3000);
-    // Navigate to result page with full data for AI Tutor
-    setTimeout(
-      () =>
-        navigate("/result", {
-          replace: true,
-          state: {
-            score,
-            total: questions.length,
-            questions,
-            answers,
-            quizTitle: quizInfo.title,
-          },
-        }),
-      800,
-    );
-  };
+  }, [quizInfo]);
 
   if (loading)
     return (
@@ -427,13 +443,17 @@ export default function QuizAttempt() {
   if (!quizInfo || !questions.length)
     return (
       <div className="student empty">
-        <h2>This exam is unavailable.</h2>
+        <h2>Unable to open this exam</h2>
+        <p>{issue}</p>
+        <button className="solid" onClick={() => window.location.reload()}>
+          Retry
+        </button>
         <Link to="/student?tab=tests">Back to exams</Link>
       </div>
     );
   const q = questions[index];
   const remaining = questions.filter((item) => answers[item.id] === undefined).length;
-  const locked = submitting || timeLeft <= 0 || activityCount >= 10;
+  const locked = submitFailed || submitting || timeLeft <= 0 || activityCount >= 10;
   function go(next) {
     setIndex(next);
     setReview(false);
@@ -531,6 +551,7 @@ export default function QuizAttempt() {
               <textarea
                 aria-label="Comment"
                 placeholder="Optional comment"
+                maxLength={1000}
                 value={questionComments[q.id] || ""}
                 onChange={(e) => setQuestionComments({ ...questionComments, [q.id]: e.target.value })}
               />
@@ -550,6 +571,7 @@ export default function QuizAttempt() {
         </div>
         <section className="paper navigator">
           <h2>Questions</h2>
+          <p role="status">{sync}</p>
           <p>
             {questions.length - remaining} answered · {remaining} unanswered
           </p>
@@ -575,19 +597,25 @@ export default function QuizAttempt() {
           {quizInfo.deadline && (
             <p>Due {date(quizInfo.deadline, { dateStyle: "medium", timeStyle: "short" })}</p>
           )}
-          <h3>Camera monitoring</h3>
-          <video ref={videoRef} autoPlay muted playsInline />
-          <p>
-            {cameraError
-              ? "Camera unavailable. Check permissions."
-              : videoReady
-                ? "Camera on"
-                : "Starting camera…"}
-          </p>
-          <p>
-            {aiMonitoringActive ? "AI monitoring active" : "AI monitoring pending"}
-            {monitoringState.faceCount !== undefined && " · Faces: " + monitoringState.faceCount}
-          </p>
+          {import.meta.env.MODE === "demo" ? (
+            <p>Practice demo · Camera off</p>
+          ) : (
+            <>
+              <h3>Camera monitoring</h3>
+              <video ref={videoRef} autoPlay muted playsInline />
+              <p>
+                {cameraError
+                  ? "Camera unavailable. Check permissions."
+                  : videoReady
+                    ? "Camera on"
+                    : "Starting camera…"}
+              </p>
+              <p>
+                {aiMonitoringActive ? "AI monitoring active" : "AI monitoring pending"}
+                {monitoringState.faceCount !== undefined && " · Faces: " + monitoringState.faceCount}
+              </p>
+            </>
+          )}
         </section>
       </main>
       {review && !locked && (

@@ -10,12 +10,15 @@ import {
 import { getUserById } from "../../services/userService";
 import { AuthContext } from "../../context/AuthContext";
 import Desk, { Metrics, Switches } from "./Desk";
-import { at, date } from "../Student/Workspace";
+import { at, date } from "../Student/workspaceTools";
 
 const stamp = (t) => date(t, { dateStyle: "medium", timeStyle: "short" });
 const percent = (n) => (Number.isFinite(n) ? Number(n.toFixed(1)) + "%" : "—");
 export default function AllReports() {
   const { quizId } = useParams();
+  return <Reports key={quizId || "all"} quizId={quizId} />;
+}
+function Reports({ quizId }) {
   const [params] = useSearchParams();
   const { currentUser } = useContext(AuthContext);
   const [data, set] = useState(null);
@@ -24,14 +27,16 @@ export default function AllReports() {
   const [filter, change] = useState(params.get("flagged") === "1" ? "flag" : "all");
   useEffect(() => {
     let live = true;
-    set(null);
+
     async function load() {
       const mine = (quizId ? [await getQuizById(quizId)] : await getAllQuizzes()).filter(
         (q) => q?.createdBy === currentUser.uid,
       );
       if (quizId && !mine.length) throw Error("Quiz unavailable.");
       const lookup = new Map(mine.map((q) => [q.id, q.title]));
-      const list = quizId ? await getQuizAttempts(quizId) : await getAttemptsByTeacher(currentUser.uid);
+      const list = quizId
+        ? await getQuizAttempts(quizId)
+        : await getAttemptsByTeacher(currentUser.uid, mine);
       const users = new Map();
       await Promise.all(
         [...new Set(list.map((a) => a.studentId))].map(async (id) => {
@@ -43,7 +48,11 @@ export default function AllReports() {
         set({
           mine,
           list: list
-            .map((a) => ({ ...a, name: users.get(a.studentId), title: lookup.get(a.quizId) }))
+            .map((a) => ({
+              ...a,
+              name: users.get(a.studentId),
+              title: a.quizTitle || lookup.get(a.quizId),
+            }))
             .sort((a, b) => at(b.submittedAt) - at(a.submittedAt)),
         });
     }

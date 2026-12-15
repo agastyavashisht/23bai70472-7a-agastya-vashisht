@@ -22,7 +22,10 @@ export default function StudyGroups() {
     return next;
   }
   return groups ? (
-    <Conversation contacts={groups} group create={create} />
+    <>
+      <p>Study groups and their messages are visible to all approved students.</p>
+      <Conversation contacts={groups} group create={create} />
+    </>
   ) : (
     <p>{groups === false ? "Could not load groups." : "Loading groups…"}</p>
   );

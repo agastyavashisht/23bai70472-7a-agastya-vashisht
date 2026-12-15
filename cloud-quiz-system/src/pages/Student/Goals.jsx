@@ -1,4 +1,4 @@
-import { at } from "./Workspace";
+import { at, useClock } from "./workspaceTools";
 import { useState, useEffect, useContext } from "react";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "../../firebase/firebase";
@@ -17,22 +17,23 @@ export default function Goals({ stats, myAttempts }) {
   const [showSetGoals, setShowSetGoals] = useState(false);
   const [editGoals, setEditGoals] = useState(goals);
 
+  const now = useClock();
   useEffect(() => {
-    loadGoals();
-  }, []);
-
-  const loadGoals = async () => {
-    try {
-      const goalsDoc = await getDoc(doc(db, "studentGoals", currentUser.uid));
-      if (goalsDoc.exists()) {
-        setGoals(goalsDoc.data());
-        setEditGoals(goalsDoc.data());
-      }
-    } catch (error) {
-      console.error("Error loading goals:", error);
-    }
-  };
-
+    let live = true;
+    getDoc(doc(db, "studentGoals", currentUser.uid))
+      .then((snapshot) => {
+        if (live && snapshot.exists()) {
+          setGoals(snapshot.data());
+          setEditGoals(snapshot.data());
+        }
+      })
+      .catch(() => {
+        if (live) error("Could not load your saved targets. Reopen Goals to retry.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [currentUser.uid, error]);
   const saveGoals = async (e) => {
     e.preventDefault();
     try {
@@ -51,7 +52,7 @@ export default function Goals({ stats, myAttempts }) {
     [
       "weeklyQuizzes",
       "Exams in the last 7 days",
-      myAttempts.filter((a) => at(a.submittedAt) > Date.now() - 604800000).length,
+      myAttempts.filter((a) => at(a.submittedAt) > now - 604800000).length,
     ],
     [
       "perfectScores",

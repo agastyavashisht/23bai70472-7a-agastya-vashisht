@@ -10,11 +10,12 @@ import {
   FiLock,
   FiRefreshCw,
 } from "react-icons/fi";
-import { getAllQuizzes, getStudentAttempts } from "../../services/quizService";
+import { watchStudentDashboard } from "../../services/quizService";
 import { getAllSubjects } from "../../services/subjectService";
 import { AuthContext } from "../../context/AuthContext";
 import { Mascot } from "../../components/CloudGuide";
-import Workspace, { at, date, Exams, ExamButton, sections } from "./Workspace";
+import Workspace, { Exams, ExamButton } from "./Workspace";
+import { at, date, sections } from "./workspaceTools";
 import Goals from "./Goals";
 import StudyGroups from "./StudyGroups";
 import AskTeacher from "./AskTeacher";
@@ -171,7 +172,13 @@ function Results({ items, compact }) {
       {items.map((a) => (
         <div className="line" key={a.id}>
           <div className="grow">
-            <h3>{a.title}</h3>
+            <h3>
+              {a.reviewAvailable ? (
+                <Link to={"/result?attempt=" + encodeURIComponent(a.id)}>{a.title} · Review</Link>
+              ) : (
+                a.title
+              )}
+            </h3>
             <p>{date(a.submittedAt, { dateStyle: "medium", timeStyle: "short" })}</p>
           </div>
           <span className="quiet">
@@ -357,21 +364,29 @@ export default function StudentDashboard() {
       .catch(() => {
         if (!canceled) setSubjects(false);
       });
-    Promise.all([getAllQuizzes(), getStudentAttempts(currentUser.uid)])
-      .then(([quizzes, attempts]) => {
+    const stop = watchStudentDashboard(
+      currentUser.uid,
+      ([quizzes, attempts]) => {
         if (canceled) return;
         const titles = new Map(quizzes.map((q) => [q.id, q.title]));
         const items = attempts
           .filter((a) => a.studentId === currentUser.uid)
-          .map((a) => ({ ...a, title: titles.get(a.quizId) || a.quizTitle || "Past exam" }))
+          .map((a) => ({ ...a, title: a.quizTitle || titles.get(a.quizId) || "Past exam" }))
           .sort((a, b) => at(b.submittedAt) - at(a.submittedAt));
-        setData({ quizzes, items, stats: calculate(items) });
-      })
-      .catch(() => {
+        setFailed(false);
+        setData({
+          quizzes: quizzes.filter((q) => q.status !== "draft"),
+          items,
+          stats: calculate(items),
+        });
+      },
+      () => {
         if (!canceled) setFailed(true);
-      });
+      },
+    );
     return () => {
       canceled = true;
+      stop();
     };
   }, [currentUser.uid, refresh]);
   useEffect(() => {

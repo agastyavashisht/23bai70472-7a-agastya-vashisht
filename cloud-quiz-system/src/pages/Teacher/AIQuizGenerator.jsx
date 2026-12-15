@@ -168,7 +168,7 @@ function Generator({ reviewId }) {
       const updated = [...questions];
       updated[i] = { ...q, approved: true };
       setQuestions(updated);
-      success("Published!", 1500);
+      success("Question added.", 1500);
     } catch (err) {
       error(err.message, 4000);
     } finally {
@@ -233,7 +233,7 @@ function Generator({ reviewId }) {
         updated[i] = { ...updated[i], approved: true };
       });
       setQuestions(updated);
-      success(`All ${pending.length} questions published!`, 3000);
+      success(`All ${pending.length} questions added!`, 3000);
       setStep(3);
     } catch (err) {
       error(err.message, 5000);
@@ -262,7 +262,7 @@ function Generator({ reviewId }) {
   return (
     <Desk active="ai" title="AI quiz generator">
       <div className="steps">
-        {["Set up quiz", "Review questions", "Published"].map((label, i) => (
+        {["Set up quiz", "Review questions", "Added to quiz"].map((label, i) => (
           <div key={label} aria-current={i === (step < 2 ? 0 : step - 1) ? "step" : undefined}>
             <b>{i + 1}</b>
             {label}
@@ -371,8 +371,8 @@ function Generator({ reviewId }) {
               Generate questions <FiArrowRight />
             </button>
             <p>
-              This creates a quiz in your library. Review the answers before publishing questions to
-              students.
+              This creates a draft. Choose questions, then open quiz settings to set a deadline and
+              publish.
             </p>
           </section>
         </form>
@@ -383,13 +383,13 @@ function Generator({ reviewId }) {
         </section>
       ) : step === 3 ? (
         <section className="paper empty">
-          <small>Published</small>
+          <small>Questions added</small>
           <h2>{quizTitle}</h2>
           <p>
-            {publishedCount} questions published · {rejectedCount} rejected
+            {publishedCount} questions added · {rejectedCount} rejected
           </p>
           <Link className="solid" to={"/teacher/edit/" + createdQuizId}>
-            Open quiz
+            Review quiz settings
           </Link>
           <Link to="/teacher?tab=quizzes">My quizzes</Link>
         </section>
@@ -399,16 +399,16 @@ function Generator({ reviewId }) {
             <div>
               <h2>{quizTitle}</h2>
               <p>
-                {pendingCount} pending · {publishedCount} published · {rejectedCount} rejected
+                {pendingCount} pending · {publishedCount} added · {rejectedCount} rejected
               </p>
             </div>
             {pendingCount ? (
               <button className="solid" disabled={busy} onClick={handlePublishAll}>
-                Publish all pending ({pendingCount})
+                Add all to quiz ({pendingCount})
               </button>
             ) : (
               <Link className="solid" to={"/teacher/edit/" + createdQuizId}>
-                Open quiz
+                Review quiz settings
               </Link>
             )}
           </div>
@@ -417,8 +417,8 @@ function Generator({ reviewId }) {
           )}
           {pendingCount > 0 && (
             <p>
-              Edits stay on this page until you publish. You can reopen the original drafts from the
-              quiz editor.
+              Edits stay on this page until you add a question. You can reopen the original drafts from
+              the quiz editor.
             </p>
           )}
           {questions.map((q, i) => (
@@ -438,12 +438,12 @@ function Generator({ reviewId }) {
                 <Question q={q} index={i}>
                   {q.approved ? (
                     <strong>
-                      <FiCheck /> Published
+                      <FiCheck /> Added
                     </strong>
                   ) : (
                     <>
                       <button className="solid" disabled={busy} onClick={() => handlePublish(i)}>
-                        Publish question
+                        Add to quiz
                       </button>
                       <button disabled={busy} onClick={() => setEditingIdx(i)}>
                         Edit

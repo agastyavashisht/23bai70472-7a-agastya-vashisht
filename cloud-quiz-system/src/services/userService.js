@@ -1,4 +1,4 @@
-import { doc, getDoc, collection, getDocs } from "firebase/firestore";
+import { doc, getDoc, collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../firebase/firebase";
 
 /* =========================
@@ -16,8 +16,10 @@ export const getUserById = async (userId) => {
 /* =========================
    GET ALL USERS
 ========================= */
-export const getAllUsers = async () => {
-  const snapshot = await getDocs(collection(db, "users"));
+export const getAllUsers = async (role) => {
+  const snapshot = await getDocs(
+    query(collection(db, "users"), where("role", "==", role), where("approved", "==", true)),
+  );
 
   return snapshot.docs.map((doc) => ({
     id: doc.id,

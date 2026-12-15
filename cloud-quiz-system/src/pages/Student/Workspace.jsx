@@ -1,16 +1,11 @@
-import { useContext, useState } from "react";
+import Notices from "../../components/Notices";
+import { createElement, useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import {
   FiCloud,
   FiCheck,
-  FiGrid,
-  FiBookOpen,
   FiFileText,
-  FiTarget,
-  FiUsers,
-  FiMessageSquare,
-  FiBarChart2,
   FiLogOut,
   FiMoon,
   FiSun,
@@ -26,34 +21,7 @@ import { ToastContext } from "../../context/ToastContext";
 import { auth } from "../../firebase/firebase";
 import "../../styles/student.css";
 
-export const sections = {
-  home: ["Overview", FiGrid],
-  tests: ["Exams", FiFileText],
-  subjects: ["Subjects", FiBookOpen],
-  analytics: ["Progress", FiBarChart2],
-  goals: ["Goals", FiTarget],
-  groups: ["Study groups", FiUsers],
-  messages: ["Ask a teacher", FiMessageSquare],
-};
-
-export function date(value, options = { day: "numeric", month: "short", year: "numeric" }) {
-  const d = new Date(value?.toMillis?.() ?? value);
-  return isNaN(d) ? "—" : d.toLocaleString("en-GB", options);
-}
-
-export function at(value) {
-  return Number(value?.toMillis?.() ?? value) || Date.parse(value) || 0;
-}
-
-export function useStudentTheme() {
-  const [dark, setDark] = useState(() => localStorage.getItem("cloudQuizAuthTheme") === "dark");
-  function toggle() {
-    localStorage.setItem("cloudQuizAuthTheme", dark ? "light" : "dark");
-    setDark(!dark);
-  }
-  return [dark, toggle];
-}
-
+import { date, at, sections, useStudentTheme, useClock } from "./workspaceTools";
 export default function Workspace({
   active,
   title,
@@ -65,12 +33,13 @@ export default function Workspace({
   badges = {},
   groupLabels = { groups: "Community" },
 }) {
-  const { currentUser } = useContext(AuthContext);
+  const { currentUser, profile } = useContext(AuthContext);
   const { error } = useContext(ToastContext);
   const navigate = useNavigate();
   const [dark, toggle] = useStudentTheme();
+  const now = useClock();
   const [open, setOpen] = useState(false);
-  const name = currentUser.displayName || currentUser.email?.split("@")[0] || role;
+  const name = profile?.name || currentUser.displayName || currentUser.email?.split("@")[0] || role;
   async function leave() {
     try {
       await signOut(auth);
@@ -113,7 +82,7 @@ export default function Workspace({
                 onClick={() => setOpen(false)}
                 to={path || (key === "home" ? home : home + "?tab=" + key)}
               >
-                <Icon />
+                {createElement(Icon)}
                 {label}
                 {badges[key] > 0 && <b>{badges[key]}</b>}
                 {key === "tests" && count > 0 && <b>{count}</b>}
@@ -144,9 +113,10 @@ export default function Workspace({
           <h1>{title || menu[active][0]}</h1>
           <span className="row">
             <FiCalendar />
-            {date(Date.now(), { weekday: "short", month: "short", day: "numeric" })}
+            {date(now, { weekday: "short", month: "short", day: "numeric" })}
           </span>
         </header>
+        {active === "home" && role !== "Admin" && <Notices />}
         {typeof children === "function" ? children(dark) : children}
       </main>
     </div>
@@ -156,7 +126,8 @@ export default function Workspace({
 export function ExamButton({ quiz, label = "View exam", primary = false }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const expired = quiz.deadline && at(quiz.deadline) <= Date.now();
+  const now = useClock();
+  const expired = quiz.deadline && at(quiz.deadline) <= now;
   if (expired) return <span className="quiet">Closed</span>;
   return (
     <>
@@ -191,6 +162,9 @@ function Review({ quiz, close, start }) {
         <FiClock />
         {quiz.duration} minutes · The timer starts when you enter.
       </p>
+      {quiz.singleAttempt && (
+        <p>One attempt. Your score appears on submission. Answer review opens after the deadline.</p>
+      )}
       {quiz.deadline && (
         <p>Deadline: {date(quiz.deadline, { dateStyle: "medium", timeStyle: "short" })}</p>
       )}
@@ -199,8 +173,8 @@ function Review({ quiz, close, start }) {
         Allow camera access for exam monitoring.
       </p>
       <p>
-        Stay on the exam tab. Leaving the page may cause you to lose your answers. The exam submits
-        automatically when time runs out.
+        Stay on the exam tab. Answers save automatically. Reopening resumes the same timer. When time
+        runs out, only saved answers count.
       </p>
       <div className="spread">
         <button onClick={close}>Go back</button>
@@ -244,7 +218,13 @@ export function Exams({ items, completed = false }) {
           </p>
         )}
       </div>
-      <ExamButton quiz={q} label={completed ? "Retake" : "View exam"} />
+      {completed && q.singleAttempt && q.attempt ? (
+        <Link className="outline" to={"/result?attempt=" + encodeURIComponent(q.attempt.id)}>
+          View result
+        </Link>
+      ) : (
+        <ExamButton quiz={q} label={completed ? "Retake" : "View exam"} />
+      )}
     </div>
   ));
 }

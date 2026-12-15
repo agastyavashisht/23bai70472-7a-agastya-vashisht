@@ -17,11 +17,14 @@ import { collection, getDocs, onSnapshot, query, orderBy } from "firebase/firest
 import { db } from "../../firebase/firebase";
 import { ToastContext } from "../../context/ToastContext";
 import { Mascot } from "../../components/CloudGuide";
-import Workspace, { at, date } from "../Student/Workspace";
-import { Directory, TeacherForm, changeProfiles } from "./Accounts";
+import Workspace from "../Student/Workspace";
+import { at, date } from "../Student/workspaceTools";
+import { Directory, TeacherForm } from "./Accounts";
+import { changeProfiles } from "./changeProfiles";
 import { Analytics, Quizzes, Flagged, Activity } from "./Reports";
 import { Announcements, Notice } from "./Announcements";
-import { Identity, Metrics, stamp, stats, plural } from "./Elements";
+import { Identity, Metrics } from "./Elements";
+import { stamp, stats, plural } from "./metrics";
 import "../../styles/admin.css";
 
 const menu = {
@@ -94,8 +97,9 @@ export default function AdminDashboard() {
   }
   useEffect(() => {
     refresh();
+    const currentRequest = request;
     return () => {
-      request.current++;
+      currentRequest.current += 1;
     };
   }, []);
   useEffect(() => {

@@ -1,9 +1,22 @@
-import { Router } from 'express';
-import { db } from '../firebase-admin.js';
-import { generateMCQs, getTutorExplanation, getAdaptiveDifficulty } from '../gemini.js';
-import { verifyToken, requireTeacher, requireStudent } from '../middleware/auth.js';
+import { Router } from "express";
+import { db } from "../firebase-admin.js";
+import { generateMCQs, getTutorExplanation, getAdaptiveDifficulty } from "../gemini.js";
+import { verifyToken, requireTeacher, requireStudent } from "../middleware/auth.js";
 
 const router = Router();
+async function owned(req, res, next) {
+  const id = req.params.quizId || req.body?.quizId;
+  if (typeof id !== "string" || !id || id.includes("/"))
+    return res.status(400).json({ error: "Choose a quiz." });
+  try {
+    const quiz = await db.collection("quizzes").doc(id).get();
+    if (quiz.data()?.createdBy !== req.user.uid)
+      return res.status(403).json({ error: "Quiz unavailable." });
+    next();
+  } catch {
+    return res.status(503).json({ error: "Unable to load quiz." });
+  }
+}
 
 /* ============================================================
    POST /api/ai/generate-quiz
@@ -12,19 +25,24 @@ const router = Router();
            generateFrom: 'syllabus'|'unit'|'topic',
            unitName?, customTopic? }
 ============================================================ */
-router.post('/generate-quiz', verifyToken, requireTeacher, async (req, res) => {
+router.post("/generate-quiz", verifyToken, requireTeacher, owned, async (req, res) => {
   const {
-    syllabusText, count = 10, difficulty = 'mixed',
-    topic = '', quizId,
-    generateFrom = 'syllabus', unitName, customTopic
+    syllabusText,
+    count = 10,
+    difficulty = "mixed",
+    topic = "",
+    quizId,
+    generateFrom = "syllabus",
+    unitName,
+    customTopic,
   } = req.body;
 
   if (!syllabusText || syllabusText.trim().length < 3) {
-    return res.status(400).json({ error: 'Please enter some syllabus content' });
+    return res.status(400).json({ error: "Please enter some syllabus content" });
   }
 
   if (count < 1 || count > 30) {
-    return res.status(400).json({ error: 'Question count must be between 1 and 30' });
+    return res.status(400).json({ error: "Question count must be between 1 and 30" });
   }
 
   try {
@@ -32,11 +50,11 @@ router.post('/generate-quiz', verifyToken, requireTeacher, async (req, res) => {
     let focusedContent = syllabusText;
     let focusTopic = topic;
 
-    if (generateFrom === 'unit' && unitName) {
+    if (generateFrom === "unit" && unitName) {
       // Extract just the unit section from full syllabus
       focusedContent = syllabusText;
       focusTopic = `${topic} - ${unitName}`;
-    } else if (generateFrom === 'topic' && customTopic) {
+    } else if (generateFrom === "topic" && customTopic) {
       focusedContent = `Topic: ${customTopic}\n\nContext from syllabus:\n${syllabusText}`;
       focusTopic = customTopic;
     }
@@ -46,19 +64,19 @@ router.post('/generate-quiz', verifyToken, requireTeacher, async (req, res) => {
     // If quizId provided, save as draft questions (status: pending_review)
     if (quizId) {
       // Verify teacher owns this quiz
-      const quizDoc = await db.collection('quizzes').doc(quizId).get();
+      const quizDoc = await db.collection("quizzes").doc(quizId).get();
       if (!quizDoc.exists || quizDoc.data().createdBy !== req.user.uid) {
-        return res.status(403).json({ error: 'Quiz not found or unauthorized' });
+        return res.status(403).json({ error: "Quiz not found or unauthorized" });
       }
 
       const batch = db.batch();
       const savedQuestions = [];
 
       for (const q of questions) {
-        const ref = db.collection('quizzes').doc(quizId).collection('ai_drafts').doc();
+        const ref = db.collection("quizzes").doc(quizId).collection("ai_drafts").doc();
         batch.set(ref, {
           ...q,
-          status: 'pending_review', // teacher must approve before publishing
+          status: "pending_review", // teacher must approve before publishing
           generatedAt: Date.now(),
           generatedBy: req.user.uid,
         });
@@ -76,15 +94,14 @@ router.post('/generate-quiz', verifyToken, requireTeacher, async (req, res) => {
 
     // Otherwise just return questions without saving
     res.json({ success: true, questions });
-
   } catch (err) {
-    console.error('Generate quiz error:', err);
+    console.error("Generate quiz error:", err);
 
-    if (err.message?.includes('JSON')) {
-      return res.status(500).json({ error: 'AI returned invalid format. Please try again.' });
+    if (err.message?.includes("JSON")) {
+      return res.status(500).json({ error: "AI returned invalid format. Please try again." });
     }
 
-    res.status(500).json({ error: 'Failed to generate questions: ' + err.message });
+    res.status(500).json({ error: "Failed to generate questions: " + err.message });
   }
 });
 
@@ -93,139 +110,91 @@ router.post('/generate-quiz', verifyToken, requireTeacher, async (req, res) => {
    Publish ALL pending draft questions for a quiz in one batch
    Body: { quizId, questions: [{ draftId, edits? }] }
 ============================================================ */
-router.post('/publish-all', verifyToken, requireTeacher, async (req, res) => {
-  const { quizId, questions } = req.body;
 
-  if (!quizId || !Array.isArray(questions) || questions.length === 0) {
-    return res.status(400).json({ error: 'quizId and questions array required' });
-  }
-
+async function publish(req, res) {
+  const quiz = db.collection("quizzes").doc(req.body.quizId);
+  const list = req.body.questions || [req.body];
+  if (
+    !Array.isArray(list) ||
+    !list.length ||
+    list.length > 30 ||
+    new Set(list.map((a) => a?.draftId)).size !== list.length ||
+    list.some((x) => typeof x?.draftId !== "string" || !x.draftId || x.draftId.includes("/"))
+  )
+    return res.status(400).json({ error: "Invalid draft selection." });
   try {
-    // Verify teacher owns this quiz
-    const quizDoc = await db.collection('quizzes').doc(quizId).get();
-    if (!quizDoc.exists || quizDoc.data().createdBy !== req.user.uid) {
-      return res.status(403).json({ error: 'Quiz not found or unauthorized' });
-    }
-
-    const batch = db.batch();
-    const publishedIds = [];
-
-    for (const { draftId, edits } of questions) {
-      const draftRef = db.collection('quizzes').doc(quizId).collection('ai_drafts').doc(draftId);
-      const draftDoc = await draftRef.get();
-      if (!draftDoc.exists) continue;
-
-      const draftData = draftDoc.data();
-      const finalQuestion = {
-        ...draftData,
-        ...(edits || {}),
-        publishedAt: Date.now(),
-        publishedBy: req.user.uid,
-      };
-      // Remove draft-only fields
-      delete finalQuestion.status;
-      delete finalQuestion.generatedAt;
-      delete finalQuestion.generatedBy;
-
-      const liveRef = db.collection('quizzes').doc(quizId).collection('questions').doc();
-      batch.set(liveRef, finalQuestion);
-      batch.update(draftRef, { status: 'published', liveId: liveRef.id });
-      publishedIds.push({ draftId, liveId: liveRef.id });
-    }
-
-    await batch.commit();
-
-    res.json({ success: true, published: publishedIds.length, ids: publishedIds });
-  } catch (err) {
-    console.error('Publish all error:', err);
-    res.status(500).json({ error: err.message });
+    const ids = await db.runTransaction(async (tx) => {
+      const drafts = await tx.getAll(...list.map((x) => quiz.collection("ai_drafts").doc(x.draftId)));
+      return drafts.map((d, i) => {
+        const source = d.data();
+        if (source?.status === "published") return { draftId: d.id, liveId: source.liveId };
+        if (source?.status !== "pending_review") throw Error("Draft no longer pending");
+        const { questionText, options, correctIndex, topic, difficulty, explanation } = {
+          ...source,
+          ...list[i].edits,
+        };
+        if (
+          !questionText?.trim() ||
+          !Array.isArray(options) ||
+          options.length < 2 ||
+          options.some((x) => !x?.trim()) ||
+          !Number.isInteger(correctIndex) ||
+          !options[correctIndex]
+        )
+          throw Error("Invalid answer");
+        const live = quiz.collection("questions").doc();
+        tx.create(live, {
+          questionText,
+          options,
+          correctIndex,
+          topic: topic || "",
+          difficulty: difficulty || "",
+          explanation: explanation || "",
+          publishedAt: Date.now(),
+          publishedBy: req.user.uid,
+        });
+        tx.update(d.ref, { status: "published", liveId: live.id });
+        return { draftId: d.id, liveId: live.id };
+      });
+    });
+    res.json({ success: true, ids, published: ids.length, questionId: ids[0].liveId });
+  } catch {
+    res
+      .status(409)
+      .json({ error: "Could not add these questions. Check the drafts and their answers." });
   }
-});
-
-/* ============================================================
-   POST /api/ai/publish-question
-   Teacher approves a draft question → moves to live questions
-   Body: { quizId, draftId, edits? }
-============================================================ */
-router.post('/publish-question', verifyToken, requireTeacher, async (req, res) => {
-  const { quizId, draftId, edits } = req.body;
-
-  if (!quizId || !draftId) {
-    return res.status(400).json({ error: 'quizId and draftId required' });
-  }
-
-  try {
-    const draftRef = db.collection('quizzes').doc(quizId).collection('ai_drafts').doc(draftId);
-    const draftDoc = await draftRef.get();
-
-    if (!draftDoc.exists) {
-      return res.status(404).json({ error: 'Draft question not found' });
-    }
-
-    const draftData = draftDoc.data();
-
-    // Apply any teacher edits
-    const finalQuestion = {
-      ...draftData,
-      ...(edits || {}),
-      status: 'published',
-      publishedAt: Date.now(),
-      publishedBy: req.user.uid,
-    };
-
-    // Remove draft-specific fields
-    delete finalQuestion.status;
-
-    // Save to live questions collection
-    const liveRef = db.collection('quizzes').doc(quizId).collection('questions').doc();
-    await liveRef.set(finalQuestion);
-
-    // Mark draft as published
-    await draftRef.update({ status: 'published', liveId: liveRef.id });
-
-    res.json({ success: true, questionId: liveRef.id });
-
-  } catch (err) {
-    console.error('Publish question error:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-/* ============================================================
-   DELETE /api/ai/reject-question
-   Teacher rejects a draft question
-   Body: { quizId, draftId }
-============================================================ */
-router.delete('/reject-question', verifyToken, requireTeacher, async (req, res) => {
+}
+router.post("/publish-all", verifyToken, requireTeacher, owned, publish);
+router.post("/publish-question", verifyToken, requireTeacher, owned, publish);
+router.delete("/reject-question", verifyToken, requireTeacher, owned, async (req, res) => {
   const { quizId, draftId } = req.body;
-
+  if (typeof draftId !== "string" || !draftId || draftId.includes("/"))
+    return res.status(400).json({ error: "Choose a draft." });
+  const ref = db.collection("quizzes").doc(quizId).collection("ai_drafts").doc(draftId);
   try {
-    await db.collection('quizzes').doc(quizId).collection('ai_drafts').doc(draftId).update({
-      status: 'rejected',
+    await db.runTransaction(async (tx) => {
+      const draft = await tx.get(ref);
+      if (draft.data()?.status !== "pending_review") throw Error("Already reviewed");
+      tx.update(ref, { status: "rejected" });
     });
     res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.status(409).json({ error: "Unable to reject this draft. Refresh the list." });
   }
 });
-
-/* ============================================================
-   GET /api/ai/drafts/:quizId
-   Teacher fetches pending draft questions for a quiz
-============================================================ */
-router.get('/drafts/:quizId', verifyToken, requireTeacher, async (req, res) => {
+router.get("/drafts/:quizId", verifyToken, requireTeacher, owned, async (req, res) => {
   const { quizId } = req.params;
 
   try {
     const snapshot = await db
-      .collection('quizzes').doc(quizId)
-      .collection('ai_drafts')
-      .where('status', '==', 'pending_review')
+      .collection("quizzes")
+      .doc(quizId)
+      .collection("ai_drafts")
+      .where("status", "==", "pending_review")
       .get();
 
-    const drafts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    const drafts = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     res.json({ drafts });
-
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -236,34 +205,53 @@ router.get('/drafts/:quizId', verifyToken, requireTeacher, async (req, res) => {
    Student asks AI tutor a question about a quiz answer
    Body: { question, studentAnswer, correctAnswer, explanation, userQuery }
 ============================================================ */
-router.post('/tutor', verifyToken, requireStudent, async (req, res) => {
-  const { question, studentAnswer, correctAnswer, explanation, userQuery, mode, context, history } = req.body;
-  if (typeof userQuery !== 'string' || userQuery.trim().length < 3 || userQuery.length > 4000) {
-    return res.status(400).json({ error: 'Enter a question between 3 and 4000 characters.' });
+router.post("/tutor", verifyToken, requireStudent, async (req, res) => {
+  const { question, studentAnswer, correctAnswer, explanation, userQuery, mode, context, history } =
+    req.body;
+  if (typeof userQuery !== "string" || userQuery.trim().length < 3 || userQuery.length > 4000) {
+    return res.status(400).json({ error: "Enter a question between 3 and 4000 characters." });
   }
-  if (typeof question !== 'string' || !question.trim()) return res.status(400).json({ error: 'Question context required' });
-  const clean = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
-  const safeHistory = Array.isArray(history) ? history.slice(-8)
-    .filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')
-    .map(m => ({ role: m.role, content: clean(m.content, 2500) })) : [];
+  if (typeof question !== "string" || !question.trim())
+    return res.status(400).json({ error: "Question context required" });
+  const clean = (value, limit) => (typeof value === "string" ? value.slice(0, limit) : "");
+  const safeHistory = Array.isArray(history)
+    ? history
+        .slice(-8)
+        .filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string")
+        .map((m) => ({ role: m.role, content: clean(m.content, 2500) }))
+    : [];
   try {
     const response = await getTutorExplanation(
-      clean(question, 2000), clean(studentAnswer, 2000) || 'Not answered',
-      clean(correctAnswer, 2000), clean(explanation, 4000), userQuery.trim(),
-      { mode: mode === 'study' ? 'study' : 'quiz', context: clean(context, 10000), history: safeHistory }
+      clean(question, 2000),
+      clean(studentAnswer, 2000) || "Not answered",
+      clean(correctAnswer, 2000),
+      clean(explanation, 4000),
+      userQuery.trim(),
+      {
+        mode: mode === "study" ? "study" : "quiz",
+        context: clean(context, 10000),
+        history: safeHistory,
+      },
     );
     try {
-      await db.collection('tutor_interactions').add({
-        studentId: req.user.uid, question: clean(question, 2000), userQuery: userQuery.trim(), response, timestamp: Date.now(),
+      await db.collection("tutor_interactions").add({
+        studentId: req.user.uid,
+        question: clean(question, 2000),
+        userQuery: userQuery.trim(),
+        response,
+        timestamp: Date.now(),
       });
     } catch (logError) {
-      console.warn('Tutor analytics unavailable:', logError.message);
+      console.warn("Tutor analytics unavailable:", logError.message);
     }
     res.json({ success: true, response });
   } catch (err) {
-    console.error('Tutor error:', err);
-    if (err.status === 429) return res.status(429).json({ error: 'AI rate limit reached. Try again in a minute or ask for a shorter answer.' });
-    res.status(500).json({ error: 'AI tutor unavailable. Please try again.' });
+    console.error("Tutor error:", err);
+    if (err.status === 429)
+      return res
+        .status(429)
+        .json({ error: "AI rate limit reached. Try again in a minute or ask for a shorter answer." });
+    res.status(500).json({ error: "AI tutor unavailable. Please try again." });
   }
 });
 
@@ -272,7 +260,7 @@ router.post('/tutor', verifyToken, requireStudent, async (req, res) => {
    Get next question difficulty based on student performance
    Body: { correctCount, totalCount, currentDifficulty, quizId }
 ============================================================ */
-router.post('/adaptive-next', verifyToken, requireStudent, async (req, res) => {
+router.post("/adaptive-next", verifyToken, requireStudent, async (req, res) => {
   const { correctCount, totalCount, currentDifficulty, quizId } = req.body;
 
   const nextDifficulty = getAdaptiveDifficulty(correctCount, totalCount, currentDifficulty);
