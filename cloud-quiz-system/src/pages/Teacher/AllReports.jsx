@@ -1,273 +1,206 @@
-import { useEffect, useState, useContext } from "react";
-import { useNavigate } from "react-router-dom";
-import { getAttemptsByTeacher, getAllQuizzes } from "../../services/quizService";
+import { useState, useContext, useEffect } from "react";
+import { useParams, useSearchParams, Link } from "react-router-dom";
+import { FiFlag, FiArrowLeft } from "react-icons/fi";
+import {
+  getQuizById,
+  getAllQuizzes,
+  getQuizAttempts,
+  getAttemptsByTeacher,
+} from "../../services/quizService";
 import { getUserById } from "../../services/userService";
 import { AuthContext } from "../../context/AuthContext";
-import { ToastContext } from "../../context/ToastContext";
-import Navbar from "../../components/Navbar";
+import Desk, { Metrics, Switches } from "./Desk";
+import { at, date } from "../Student/Workspace";
 
+const stamp = (t) => date(t, { dateStyle: "medium", timeStyle: "short" });
+const percent = (n) => (Number.isFinite(n) ? Number(n.toFixed(1)) + "%" : "—");
 export default function AllReports() {
-  const navigate = useNavigate();
+  const { quizId } = useParams();
+  const [params] = useSearchParams();
   const { currentUser } = useContext(AuthContext);
-  const { error } = useContext(ToastContext);
-
-  const [attempts, setAttempts] = useState([]);
-  const [quizzes, setQuizzes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedQuiz, setSelectedQuiz] = useState("all");
-
+  const [data, set] = useState(null);
+  const [quiz, choose] = useState("");
+  const [term, search] = useState("");
+  const [filter, change] = useState(params.get("flagged") === "1" ? "flag" : "all");
   useEffect(() => {
-    loadReports();
-  }, []);
-
-  const loadReports = async () => {
-    try {
-      console.log("Loading reports for teacher:", currentUser.uid);
-      const attemptsData = await getAttemptsByTeacher(currentUser.uid);
-      console.log("Attempts data:", attemptsData);
-      
-      const quizzesData = await getAllQuizzes();
-      const teacherQuizzes = quizzesData.filter(q => q.createdBy === currentUser.uid);
-      console.log("Teacher quizzes:", teacherQuizzes);
-
-      const attemptsWithDetails = await Promise.all(
-        attemptsData.map(async (attempt) => {
-          const user = await getUserById(attempt.studentId);
-          const quiz = quizzesData.find(q => q.id === attempt.quizId);
-          return {
-            ...attempt,
-            studentEmail: user?.email || "Unknown",
-            quizTitle: quiz?.title || "Unknown Quiz",
-          };
-        })
+    let live = true;
+    set(null);
+    async function load() {
+      const mine = (quizId ? [await getQuizById(quizId)] : await getAllQuizzes()).filter(
+        (q) => q?.createdBy === currentUser.uid,
       );
-
-      console.log("Attempts with details:", attemptsWithDetails);
-      setAttempts(attemptsWithDetails);
-      setQuizzes(teacherQuizzes);
-      setLoading(false);
-    } catch (err) {
-      console.error("Error loading reports:", err);
-      error("Error loading reports: " + err.message, 4000);
-      setLoading(false);
+      if (quizId && !mine.length) throw Error("Quiz unavailable.");
+      const lookup = new Map(mine.map((q) => [q.id, q.title]));
+      const list = quizId ? await getQuizAttempts(quizId) : await getAttemptsByTeacher(currentUser.uid);
+      const users = new Map();
+      await Promise.all(
+        [...new Set(list.map((a) => a.studentId))].map(async (id) => {
+          const u = await getUserById(id).catch(() => null);
+          users.set(id, u?.email || u?.displayName || "Unknown student");
+        }),
+      );
+      if (live)
+        set({
+          mine,
+          list: list
+            .map((a) => ({ ...a, name: users.get(a.studentId), title: lookup.get(a.quizId) }))
+            .sort((a, b) => at(b.submittedAt) - at(a.submittedAt)),
+        });
     }
-  };
-
-  const filteredAttempts = selectedQuiz === "all" 
-    ? attempts 
-    : attempts.filter(a => a.quizId === selectedQuiz);
-
-  const calculateOverallStats = () => {
-    if (filteredAttempts.length === 0) return null;
-
-    const scores = filteredAttempts.map(a => (a.score / a.total) * 100);
-    const avgScore = scores.reduce((a, b) => a + b, 0) / scores.length;
-    const flaggedCount = filteredAttempts.filter(a => a.suspiciousActivity).length;
-    const uniqueStudents = new Set(filteredAttempts.map(a => a.studentId)).size;
-
-    return {
-      totalAttempts: filteredAttempts.length,
-      avgScore: avgScore.toFixed(1),
-      flaggedCount,
-      uniqueStudents,
+    load().catch(() => {
+      if (live) set({ failed: true });
+    });
+    return () => {
+      live = false;
     };
-  };
-
-  const formatDate = (timestamp) => {
-    return new Date(timestamp).toLocaleString();
-  };
-
-  if (loading) {
-    return (
-      <div className="loading">
-        <div className="spinner"></div>
-      </div>
-    );
-  }
-
-  const stats = calculateOverallStats();
-
+  }, [quizId, currentUser.uid]);
+  const selected = quizId || quiz;
+  const attempts = (data?.list || []).filter(
+    (a) =>
+      (!selected || a.quizId === selected) && a.name.toLowerCase().includes(term.toLowerCase().trim()),
+  );
+  const flagged = attempts.filter((a) => a.suspiciousActivity);
+  const visible = filter === "flag" ? flagged : attempts;
+  const scores = attempts.filter((a) => a.total > 0).map((a) => (100 * a.score) / a.total);
+  const average = scores.reduce((sum, s) => sum + s, 0) / scores.length;
+  const pass = scores.filter((s) => s >= 50).length / scores.length;
   return (
-    <>
-      <Navbar />
-      <div className="dashboard-container">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', flexWrap: 'wrap', gap: '16px' }}>
-          <h2>Student Reports</h2>
-          <button onClick={() => navigate("/teacher")}>← Back to Dashboard</button>
+    <Desk active="reports" title={quizId ? data?.mine?.[0]?.title || "Quiz results" : "Reports"}>
+      {quizId && (
+        <div className="spread">
+          <Link to="/teacher/reports">
+            <FiArrowLeft />
+            All reports
+          </Link>
+          <Link to={"/teacher/edit/" + quizId}>Edit quiz</Link>
         </div>
-
-        {/* Filter */}
-        <div className="card">
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <strong>Filter by Quiz:</strong>
-            <select 
-              value={selectedQuiz} 
-              onChange={(e) => setSelectedQuiz(e.target.value)}
-              style={{ maxWidth: '400px' }}
-            >
-              <option value="all">All Quizzes</option>
-              {quizzes.map(quiz => (
-                <option key={quiz.id} value={quiz.id}>{quiz.title}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {filteredAttempts.length === 0 ? (
-          <div className="empty-state">
-            <h3>No attempts found</h3>
-            <p>No students have taken your quizzes yet</p>
+      )}
+      {!data ? (
+        <p>Loading results…</p>
+      ) : data.failed ? (
+        <p className="low" role="alert">
+          Could not open these results.
+        </p>
+      ) : (
+        <>
+          <div className="spread">
+            {!quizId && (
+              <select value={quiz} onChange={(e) => choose(e.target.value)} aria-label="Filter by quiz">
+                <option value="">All quizzes</option>
+                {data.mine.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    {q.title}
+                  </option>
+                ))}
+              </select>
+            )}
+            <input
+              type="search"
+              aria-label="Search students"
+              value={term}
+              onChange={(e) => search(e.target.value)}
+              placeholder="Search by student email"
+            />
           </div>
-        ) : (
-          <>
-            {/* Overall Statistics */}
-            <div className="quiz-info">
-              <div className="info-card">
-                <h4>Total Attempts</h4>
-                <p>{stats.totalAttempts}</p>
-              </div>
-              <div className="info-card">
-                <h4>Unique Students</h4>
-                <p>{stats.uniqueStudents}</p>
-              </div>
-              <div className="info-card">
-                <h4>Average Score</h4>
-                <p>{stats.avgScore}%</p>
-              </div>
-              <div className="info-card" style={{ background: stats.flaggedCount > 0 ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
-                <h4>Flagged Attempts</h4>
-                <p>{stats.flaggedCount}</p>
-              </div>
+          <Metrics
+            items={[
+              ["Attempts", attempts.length],
+              ["Students", new Set(attempts.map((a) => a.studentId)).size],
+              ["Average score", percent(average)],
+              ["Pass rate", percent(pass * 100)],
+            ]}
+          />
+          <section className="paper">
+            <div className="spread">
+              <h2>Student attempts</h2>
+              <Switches
+                value={filter}
+                onChange={change}
+                items={[
+                  ["all", "All attempts"],
+                  ["flag", "Flagged (" + flagged.length + ")"],
+                ]}
+              />
             </div>
-
-            {/* Attempts List */}
-            <div className="card">
-              <h3>All Attempts</h3>
-              <div className="attempts-table">
-                {filteredAttempts
-                  .sort((a, b) => b.submittedAt - a.submittedAt)
-                  .map((attempt) => {
-                    const percentage = ((attempt.score / attempt.total) * 100).toFixed(1);
-                    const isPassed = percentage >= 50;
-
-                    return (
-                      <div key={attempt.id} className="attempt-card">
-                        <div className="attempt-header">
-                          <div>
-                            <h4>{attempt.studentEmail}</h4>
-                            <p style={{ fontSize: '14px', color: '#667eea', margin: '4px 0' }}>
-                              {attempt.quizTitle}
-                            </p>
-                            <p className="attempt-date">{formatDate(attempt.submittedAt)}</p>
-                          </div>
-                          <div className="attempt-score">
-                            <span className={`score-badge ${isPassed ? 'passed' : 'failed'}`}>
-                              {attempt.score}/{attempt.total} ({percentage}%)
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="attempt-details">
-                          <div className="detail-item">
-                            <span className="detail-label">Confidence Analysis:</span>
-                            <div className="confidence-grid">
-                              <div className="confidence-item">
-                                <span>✓ Sure & Correct:</span>
-                                <strong>{attempt.analysis?.correctSure || 0}</strong>
-                              </div>
-                              <div className="confidence-item">
-                                <span>✗ Sure & Wrong:</span>
-                                <strong>{attempt.analysis?.wrongSure || 0}</strong>
-                              </div>
-                              <div className="confidence-item">
-                                <span>✓ Guess & Correct:</span>
-                                <strong>{attempt.analysis?.correctGuess || 0}</strong>
-                              </div>
-                              <div className="confidence-item">
-                                <span>✗ Guess & Wrong:</span>
-                                <strong>{attempt.analysis?.wrongGuess || 0}</strong>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Reported Questions */}
-                          {attempt.reportedQuestions && attempt.reportedQuestions.length > 0 && (
-                            <div className="detail-item">
-                              <span className="detail-label">🚩 Reported Questions:</span>
-                              <div className="reported-questions-list">
-                                {attempt.reportedQuestions.map((report, idx) => (
-                                  <div key={idx} className="reported-question-item">
-                                    <div className="reported-question-header">
-                                      <strong>{report.questionText}</strong>
-                                    </div>
-                                    <div className="reported-reason">
-                                      <span className="reason-badge">{report.reason}</span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Comments */}
-                          {attempt.comments && attempt.comments.length > 0 && (
-                            <div className="detail-item">
-                              <span className="detail-label">💬 Student Comments:</span>
-                              <div className="comments-list">
-                                {attempt.comments.map((comment, idx) => (
-                                  <div key={idx} className="comment-item">
-                                    <div className="comment-question">
-                                      <strong>Q:</strong> {comment.questionText}
-                                    </div>
-                                    <div className="comment-text">
-                                      {comment.comment}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* AI Detections */}
-                          {attempt.aiDetections && attempt.aiDetections.length > 0 && (
-                            <div className="detail-item">
-                              <span className="detail-label">🤖 AI Monitoring Detections:</span>
-                              <div className="ai-detections-list">
-                                {attempt.aiDetections.map((detection, idx) => (
-                                  <div key={idx} className="ai-detection-item">
-                                    <div className="ai-detection-time">
-                                      {new Date(detection.timestamp).toLocaleTimeString()}
-                                    </div>
-                                    <div className="ai-detection-reasons">
-                                      {detection.reasons.map((reason, rIdx) => (
-                                        <div key={rIdx} className="ai-detection-reason">
-                                          {reason}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                              <div style={{ marginTop: '8px', fontSize: '12px', color: '#64748b' }}>
-                                Total AI detections: {attempt.aiDetections.length}
-                              </div>
-                            </div>
-                          )}
-
-                          {attempt.suspiciousActivity && (
-                            <div className="alert alert-danger" style={{ marginTop: '12px' }}>
-                              ⚠️ Suspicious Activity Detected ({attempt.activityCount} incidents)
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    </>
+            <p>
+              Pass mark 50%{" "}
+              {scores.length > 0 &&
+                " · Highest " +
+                  percent(Math.max(...scores)) +
+                  " · Lowest " +
+                  percent(Math.min(...scores))}
+            </p>
+            {visible.map((a) => (
+              <details className="attempt" key={a.id}>
+                <summary>
+                  <span>
+                    {a.name}
+                    <span className="quiet">
+                      {a.title} · {stamp(a.submittedAt)}
+                    </span>
+                  </span>
+                  {a.suspiciousActivity && (
+                    <span className="low">
+                      <FiFlag /> Flagged
+                    </span>
+                  )}
+                  <strong>
+                    {a.score}/{a.total} · {percent((100 * a.score) / a.total)}
+                  </strong>
+                </summary>
+                <div className="stack">
+                  {a.analysis && (
+                    <div className="pair">
+                      <p>
+                        Confident answers · {a.analysis.correctSure || 0} correct,{" "}
+                        {a.analysis.wrongSure || 0} incorrect
+                      </p>
+                      <p>
+                        Guesses · {a.analysis.correctGuess || 0} correct, {a.analysis.wrongGuess || 0}{" "}
+                        incorrect
+                      </p>
+                    </div>
+                  )}
+                  {a.reportedQuestions?.map((r, i) => (
+                    <div key={i}>
+                      <small>Reported question</small>
+                      <h3>{r.questionText}</h3>
+                      <p>{r.reason}</p>
+                    </div>
+                  ))}
+                  {a.comments?.map((c, i) => (
+                    <div key={i}>
+                      <small>Comment</small>
+                      <h3>{c.questionText}</h3>
+                      <p>{c.comment}</p>
+                    </div>
+                  ))}
+                  <p>
+                    {a.activityCount || 0} activity alerts · {a.aiDetections?.length || 0} monitoring{" "}
+                    {a.aiDetections?.length === 1 ? "event" : "events"}
+                  </p>
+                  {a.aiDetections?.map((d, i) => (
+                    <p key={i}>
+                      {stamp(d.timestamp)} · {d.reasons?.join(", ")}
+                    </p>
+                  ))}
+                  {a.suspiciousActivity && (
+                    <p>Review this attempt before drawing conclusions about the student.</p>
+                  )}
+                  {!quizId && (
+                    <div>
+                      <Link className="outline" to={"/teacher/analytics/" + a.quizId}>
+                        Quiz results
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              </details>
+            ))}
+            {!visible.length && <p className="empty">No matching attempts.</p>}
+          </section>
+        </>
+      )}
+    </Desk>
   );
 }

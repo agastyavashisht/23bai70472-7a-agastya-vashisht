@@ -54,13 +54,23 @@ export function useStudentTheme() {
   return [dark, toggle];
 }
 
-export default function Workspace({ active, title, children, count }) {
+export default function Workspace({
+  active,
+  title,
+  children,
+  count,
+  menu = sections,
+  role = "Student",
+  home = "/student",
+  badges = {},
+  groupLabels = { groups: "Community" },
+}) {
   const { currentUser } = useContext(AuthContext);
   const { error } = useContext(ToastContext);
   const navigate = useNavigate();
   const [dark, toggle] = useStudentTheme();
   const [open, setOpen] = useState(false);
-  const name = currentUser.displayName || currentUser.email?.split("@")[0] || "Student";
+  const name = currentUser.displayName || currentUser.email?.split("@")[0] || role;
   async function leave() {
     try {
       await signOut(auth);
@@ -71,14 +81,16 @@ export default function Workspace({ active, title, children, count }) {
   }
   return (
     <div
-      className={dark ? "student night" : "student"}
+      className={
+        "student" + (role === "Student" ? "" : " " + role.toLowerCase()) + (dark ? " night" : "")
+      }
       onKeyDown={(e) => {
         if (e.key === "Escape") setOpen(false);
       }}
     >
       <aside className={open ? "expanded" : ""}>
         <div className="spread">
-          <Link className="wordmark" to="/student">
+          <Link className="wordmark" to={home}>
             <FiCloud />
             <FiCheck />
             CloudQuiz
@@ -92,17 +104,18 @@ export default function Workspace({ active, title, children, count }) {
             {open ? <FiX /> : <FiMenu />}
           </button>
         </div>
-        <nav aria-label="Student">
-          {Object.entries(sections).map(([key, [label, Icon]]) => (
+        <nav aria-label={role}>
+          {Object.entries(menu).map(([key, [label, Icon, path]]) => (
             <div key={key}>
-              {key === "groups" && <small>Community</small>}
+              {groupLabels[key] && <small>{groupLabels[key]}</small>}
               <Link
                 aria-current={active === key ? "page" : undefined}
                 onClick={() => setOpen(false)}
-                to={key === "home" ? "/student" : "/student?tab=" + key}
+                to={path || (key === "home" ? home : home + "?tab=" + key)}
               >
                 <Icon />
                 {label}
+                {badges[key] > 0 && <b>{badges[key]}</b>}
                 {key === "tests" && count > 0 && <b>{count}</b>}
               </Link>
             </div>
@@ -121,20 +134,20 @@ export default function Workspace({ active, title, children, count }) {
             <b className="initial">{name[0].toUpperCase()}</b>
             <div>
               <strong>{name}</strong>
-              <p>Student</p>
+              <p>{role}</p>
             </div>
           </div>
         </div>
       </aside>
       <main>
         <header className="spread">
-          <h1>{title || sections[active][0]}</h1>
+          <h1>{title || menu[active][0]}</h1>
           <span className="row">
             <FiCalendar />
             {date(Date.now(), { weekday: "short", month: "short", day: "numeric" })}
           </span>
         </header>
-        {children}
+        {typeof children === "function" ? children(dark) : children}
       </main>
     </div>
   );

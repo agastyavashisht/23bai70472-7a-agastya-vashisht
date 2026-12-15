@@ -1,387 +1,343 @@
-import { useEffect, useState, useContext } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { 
-  getQuizById, getQuizQuestions, updateQuiz, deleteQuiz,
-  addQuestionToQuiz, updateQuestion, deleteQuestion 
-} from "../../services/quizService";
+import { useState, useEffect, useContext } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { FiPlus, FiCheck, FiArrowLeft, FiTrash2 } from "react-icons/fi";
 import { AuthContext } from "../../context/AuthContext";
 import { ToastContext } from "../../context/ToastContext";
-import Navbar from "../../components/Navbar";
+import {
+  getQuizById,
+  getQuizQuestions,
+  createQuiz,
+  updateQuiz,
+  deleteQuiz,
+  addQuestionToQuiz,
+  updateQuestion,
+  deleteQuestion,
+} from "../../services/quizService";
+import Desk, { Field } from "./Desk";
+import { at } from "../Student/Workspace";
 
+export function QuestionForm({ initial, onSave, cancel, busy }) {
+  const [q, set] = useState(
+    initial
+      ? { ...initial, correctIndex: Number(initial.correctIndex) }
+      : { questionText: "", options: ["", "", "", ""], correctIndex: null },
+  );
+  function submit(e) {
+    e.preventDefault();
+    if (!busy)
+      onSave({ ...q, questionText: q.questionText.trim(), options: q.options.map((a) => a.trim()) });
+  }
+  return (
+    <form className="stack" onSubmit={submit}>
+      <Field
+        label="Question"
+        as="textarea"
+        placeholder="Enter the question"
+        rows={2}
+        required
+        value={q.questionText}
+        change={(v) => set({ ...q, questionText: v })}
+      />
+      <p>Select the circle beside the correct answer.</p>
+      {q.options.map((opt, i) => (
+        <div key={i} className="answer">
+          <input
+            aria-label={"Mark answer " + (i + 1) + " correct"}
+            type="radio"
+            name="correct"
+            required
+            checked={q.correctIndex === i}
+            onChange={() => set({ ...q, correctIndex: i })}
+          />
+          <input
+            aria-label={"Answer " + (i + 1)}
+            required
+            placeholder={"Answer " + (i + 1)}
+            value={opt}
+            onChange={(e) =>
+              set({ ...q, options: q.options.map((a, j) => (j === i ? e.target.value : a)) })
+            }
+          />
+        </div>
+      ))}
+      {initial?.explanation != null && (
+        <Field
+          label="Explanation"
+          as="textarea"
+          value={q.explanation}
+          change={(v) => set({ ...q, explanation: v })}
+        />
+      )}
+      <div className="row">
+        <button
+          disabled={busy || !q.questionText.trim() || q.options.some((a) => !a.trim())}
+          className="solid"
+        >
+          <FiCheck />
+          Save question
+        </button>
+        <button disabled={busy} type="button" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+export function Question({ q, index, children }) {
+  return (
+    <div className="stack">
+      <div>
+        <small>
+          Question {index + 1} {q.difficulty && " · " + q.difficulty}
+        </small>
+        <h2>{q.questionText}</h2>
+      </div>
+      <div className="pair">
+        {q.options.map((a, i) => (
+          <div key={i} className={i === Number(q.correctIndex) ? "option right" : "option"}>
+            {String.fromCharCode(65 + i)}. {a}{" "}
+            {i === Number(q.correctIndex) && <FiCheck aria-label="correct" />}
+          </div>
+        ))}
+      </div>
+      {q.explanation && <p>{q.explanation}</p>}
+      <div className="row">{children}</div>
+    </div>
+  );
+}
+function localTime(value) {
+  if (!value) return "";
+  const d = new Date(at(value));
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 export default function EditQuiz() {
   const { quizId } = useParams();
   const navigate = useNavigate();
   const { currentUser } = useContext(AuthContext);
-  const { success, error, warning } = useContext(ToastContext);
-
-  const [quiz, setQuiz] = useState(null);
-  const [questions, setQuestions] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  // Quiz edit states
+  const { error, success } = useContext(ToastContext);
+  const [ready, show] = useState(!quizId);
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState("");
-  const [duration, setDuration] = useState("");
-  const [deadline, setDeadline] = useState(""); // ISO date string for datetime-local input
-
-  // Question edit states
-  const [editingQuestion, setEditingQuestion] = useState(null);
-  const [questionText, setQuestionText] = useState("");
-  const [options, setOptions] = useState(["", "", "", ""]);
-  const [correctIndex, setCorrectIndex] = useState(null);
-
-  // Add new question states
-  const [showAddQuestion, setShowAddQuestion] = useState(false);
-  const [newQuestionText, setNewQuestionText] = useState("");
-  const [newOptions, setNewOptions] = useState(["", "", "", ""]);
-  const [newCorrectIndex, setNewCorrectIndex] = useState(null);
-
+  const [duration, setDuration] = useState(30);
+  const [generated, setGenerated] = useState(false);
+  const [deadline, setDeadline] = useState("");
+  const [questions, set] = useState([]);
+  const [edit, select] = useState(null);
+  const [busy, block] = useState(false);
   useEffect(() => {
-    loadQuiz();
-  }, [quizId]);
-
-  const loadQuiz = async () => {
-    try {
-      const quizData = await getQuizById(quizId);
-      
-      if (!quizData || quizData.createdBy !== currentUser.uid) {
-        error("Unauthorized access", 3000);
-        navigate("/teacher");
-        return;
-      }
-
-      const questionsData = await getQuizQuestions(quizId);
-
-      setQuiz(quizData);
-      setTitle(quizData.title);
-      setTopic(quizData.topic);
-      setDuration(quizData.duration);
-      // Convert stored timestamp to datetime-local format
-      setDeadline(quizData.deadline ? new Date(quizData.deadline).toISOString().slice(0, 16) : '');
-      setQuestions(questionsData);
-      setLoading(false);
-    } catch (err) {
-      console.error("Error loading quiz:", err);
-      error("Error loading quiz", 3000);
-      navigate("/teacher");
+    if (!quizId) return;
+    let live = true;
+    show(false);
+    async function load() {
+      const q = await getQuizById(quizId);
+      if (!q || q.createdBy !== currentUser.uid) throw Error("Quiz unavailable.");
+      const items = await getQuizQuestions(quizId);
+      if (!live) return;
+      setGenerated(!!q.aiGenerated);
+      setTitle(q.title);
+      setTopic(q.topic);
+      setDuration(q.duration);
+      setDeadline(localTime(q.deadline));
+      set(items);
+      select(items.length ? null : "new");
+      show(true);
     }
-  };
-
-  const handleUpdateQuiz = async (e) => {
-    e.preventDefault();
+    load().catch((e) => {
+      if (live) {
+        error(e.message);
+        navigate("/teacher?tab=quizzes");
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [quizId, currentUser.uid]);
+  async function run(fn) {
+    if (busy) return;
+    block(true);
     try {
-      await updateQuiz(quizId, {
-        title, topic,
+      await fn();
+    } catch (e) {
+      error(e.message);
+    } finally {
+      block(false);
+    }
+  }
+  function save(e) {
+    e.preventDefault();
+    run(async () => {
+      const info = {
+        title: title.trim(),
+        topic: topic.trim(),
         duration: Number(duration),
         deadline: deadline ? new Date(deadline).getTime() : null,
-      });
-      success("Quiz updated successfully!", 3000);
-      loadQuiz();
-    } catch (err) {
-      error("Error updating quiz: " + err.message, 4000);
-    }
-  };
-
-  const handleDeleteQuiz = async () => {
-    if (!window.confirm("Are you sure you want to delete this quiz? This will delete all questions and cannot be undone.")) {
-      return;
-    }
-
-    try {
-      await deleteQuiz(quizId);
-      success("Quiz deleted successfully!", 3000);
-      setTimeout(() => navigate("/teacher"), 1000);
-    } catch (err) {
-      error("Error deleting quiz: " + err.message, 4000);
-    }
-  };
-
-  const startEditQuestion = (question) => {
-    setEditingQuestion(question.id);
-    setQuestionText(question.questionText);
-    setOptions(question.options);
-    setCorrectIndex(question.correctIndex);
-  };
-
-  const cancelEditQuestion = () => {
-    setEditingQuestion(null);
-    setQuestionText("");
-    setOptions(["", "", "", ""]);
-    setCorrectIndex(null);
-  };
-
-  const handleUpdateQuestion = async (questionId) => {
-    try {
-      await updateQuestion(quizId, questionId, {
-        questionText,
-        options,
-        correctIndex: Number(correctIndex),
-      });
-      success("Question updated successfully!", 3000);
-      cancelEditQuestion();
-      loadQuiz();
-    } catch (err) {
-      error("Error updating question: " + err.message, 4000);
-    }
-  };
-
-  const handleDeleteQuestion = async (questionId) => {
-    if (!window.confirm("Are you sure you want to delete this question?")) {
-      return;
-    }
-
-    try {
-      await deleteQuestion(quizId, questionId);
-      success("Question deleted successfully!", 3000);
-      loadQuiz();
-    } catch (err) {
-      error("Error deleting question: " + err.message, 4000);
-    }
-  };
-
-  const handleAddQuestion = async (e) => {
-    e.preventDefault();
-    try {
-      await addQuestionToQuiz(quizId, {
-        questionText: newQuestionText,
-        options: newOptions,
-        correctIndex: Number(newCorrectIndex),
-      });
-      success("Question added successfully!", 3000);
-      setShowAddQuestion(false);
-      setNewQuestionText("");
-      setNewOptions(["", "", "", ""]);
-      setNewCorrectIndex(null);
-      loadQuiz();
-    } catch (err) {
-      error("Error adding question: " + err.message, 4000);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="loading">
-        <div className="spinner"></div>
-      </div>
-    );
+      };
+      if (quizId) {
+        await updateQuiz(quizId, info);
+        success("Quiz details saved.");
+      } else {
+        const id = await createQuiz({ ...info, createdBy: currentUser.uid });
+        navigate("/teacher/edit/" + id);
+      }
+    });
   }
-
+  function saveQuestion(q) {
+    run(async () => {
+      if (edit === "new") {
+        await addQuestionToQuiz(quizId, q);
+        set(await getQuizQuestions(quizId));
+      } else {
+        const { questionText, options, correctIndex, explanation } = q;
+        await updateQuestion(quizId, edit, {
+          questionText,
+          options,
+          correctIndex,
+          ...(explanation != null ? { explanation } : {}),
+        });
+        set(questions.map((item) => (item.id === edit ? q : item)));
+      }
+      select(null);
+      success("Question saved.");
+    });
+  }
   return (
-    <>
-      <Navbar />
-      <div className="dashboard-container">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', flexWrap: 'wrap', gap: '16px' }}>
-          <h2>Edit Quiz</h2>
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <button onClick={() => navigate("/teacher")}>← Back</button>
-            <button 
-              onClick={handleDeleteQuiz}
-              style={{ background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' }}
-            >
-              🗑️ Delete Quiz
-            </button>
+    <Desk active={quizId ? "quizzes" : "create"} title={quizId ? "Edit quiz" : "Create quiz"}>
+      {!ready ? (
+        <p>Loading quiz…</p>
+      ) : (
+        <>
+          <div className="spread">
+            <Link to="/teacher?tab=quizzes">
+              <FiArrowLeft />
+              My quizzes
+            </Link>
+            {quizId ? (
+              <div className="row">
+                {generated && (
+                  <Link to={"/teacher/ai-generator?review=" + quizId}>Review AI drafts</Link>
+                )}
+                <Link to={"/teacher/analytics/" + quizId}>View results</Link>
+              </div>
+            ) : (
+              <Link to="/teacher/ai-generator">Generate with AI</Link>
+            )}
           </div>
-        </div>
-
-        {/* Edit Quiz Details */}
-        <div className="card">
-          <h3>Quiz Details</h3>
-          <form onSubmit={handleUpdateQuiz}>
-            <input
-              placeholder="Quiz Title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-            <input
-              placeholder="Topic"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              required
-            />
-            <input
-              type="number"
-              placeholder="Duration (minutes)"
-              value={duration}
-              onChange={(e) => setDuration(e.target.value)}
-              min="1"
-              required
-            />
-            <div style={{ marginBottom: '8px' }}>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>
-                📅 Deadline (optional)
-              </label>
-              <input
-                type="datetime-local"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                min={new Date().toISOString().slice(0, 16)}
-                style={{ width: '100%' }}
+          <div className="composegrid">
+            <form className="paper stack" onSubmit={save}>
+              <h2>Quiz details</h2>
+              <Field
+                label="Quiz title"
+                change={setTitle}
+                value={title}
+                placeholder="Midterm assessment"
+                required
+                pattern=".*\S.*"
               />
-              {deadline && (
-                <div style={{ marginTop: '6px', fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>Closes: {new Date(deadline).toLocaleString()}</span>
-                  <button type="button" onClick={() => setDeadline('')} style={{ background: 'transparent', color: '#ef4444', fontSize: '12px', padding: '0', border: 'none', cursor: 'pointer', fontWeight: '600' }}>✕ Remove</button>
-                </div>
+              <Field
+                label="Topic"
+                change={setTopic}
+                value={topic}
+                placeholder="Computer networks"
+                required
+                pattern=".*\S.*"
+              />
+              <Field
+                label="Duration in minutes"
+                change={setDuration}
+                value={duration}
+                type="number"
+                min="1"
+                required
+              />
+              <Field
+                label="Deadline (optional)"
+                change={setDeadline}
+                value={deadline}
+                type="datetime-local"
+                min={quizId ? undefined : localTime(Date.now())}
+              />
+              <button disabled={busy} className="solid">
+                {quizId ? "Save details" : "Create and add questions"}
+              </button>
+              {quizId && (
+                <button
+                  type="button"
+                  className="low"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm("Delete this quiz and all its questions?"))
+                      run(async () => {
+                        await deleteQuiz(quizId);
+                        navigate("/teacher?tab=quizzes");
+                      });
+                  }}
+                >
+                  <FiTrash2 />
+                  Delete quiz
+                </button>
               )}
-            </div>
-            <button type="submit">💾 Update Quiz Details</button>
-          </form>
-        </div>
-
-        {/* Questions List */}
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h3>Questions ({questions.length})</h3>
-            <button 
-              onClick={() => setShowAddQuestion(!showAddQuestion)}
-              style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
-            >
-              {showAddQuestion ? '✕ Cancel' : '+ Add Question'}
-            </button>
-          </div>
-
-          {/* Add New Question Form */}
-          {showAddQuestion && (
-            <div className="question-edit-form">
-              <h4>Add New Question</h4>
-              <form onSubmit={handleAddQuestion}>
-                <input
-                  placeholder="Question Text"
-                  value={newQuestionText}
-                  onChange={(e) => setNewQuestionText(e.target.value)}
-                  required
-                />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
-                  {newOptions.map((opt, index) => (
-                    <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <input
-                        placeholder={`Option ${index + 1}`}
-                        value={opt}
-                        onChange={(e) => {
-                          const updated = [...newOptions];
-                          updated[index] = e.target.value;
-                          setNewOptions(updated);
-                        }}
-                        required
-                        style={{ flex: 1 }}
-                      />
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
-                        <input
-                          type="radio"
-                          name="newCorrect"
-                          checked={newCorrectIndex === index}
-                          onChange={() => setNewCorrectIndex(index)}
-                          required
-                        />
-                        Correct
-                      </label>
-                    </div>
-                  ))}
-                </div>
-                <button type="submit" style={{ marginTop: '12px' }}>Add Question</button>
-              </form>
-            </div>
-          )}
-
-          {/* Questions List */}
-          {questions.length === 0 ? (
-            <div className="empty-state">
-              <h3>No questions yet</h3>
-              <p>Add questions to this quiz</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '20px' }}>
-              {questions.map((q, index) => (
-                <div key={q.id} className="question-card">
-                  {editingQuestion === q.id ? (
-                    // Edit Mode
-                    <div className="question-edit-form">
-                      <h4>Editing Question {index + 1}</h4>
-                      <input
-                        placeholder="Question Text"
-                        value={questionText}
-                        onChange={(e) => setQuestionText(e.target.value)}
-                      />
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
-                        {options.map((opt, i) => (
-                          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <input
-                              placeholder={`Option ${i + 1}`}
-                              value={opt}
-                              onChange={(e) => {
-                                const updated = [...options];
-                                updated[i] = e.target.value;
-                                setOptions(updated);
-                              }}
-                              style={{ flex: 1 }}
-                            />
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
-                              <input
-                                type="radio"
-                                name="editCorrect"
-                                checked={correctIndex === i}
-                                onChange={() => setCorrectIndex(i)}
-                              />
-                              Correct
-                            </label>
-                          </div>
-                        ))}
-                      </div>
-                      <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
-                        <button onClick={() => handleUpdateQuestion(q.id)}>💾 Save</button>
-                        <button onClick={cancelEditQuestion} style={{ background: '#64748b' }}>Cancel</button>
-                      </div>
-                    </div>
-                  ) : (
-                    // View Mode
-                    <>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                        <div style={{ flex: 1 }}>
-                          <span className="question-number">Question {index + 1}</span>
-                          <h4 className="question-text">{q.questionText}</h4>
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button 
-                            onClick={() => startEditQuestion(q)}
-                            style={{ padding: '6px 12px', fontSize: '13px' }}
-                          >
-                            ✏️ Edit
-                          </button>
-                          <button 
-                            onClick={() => handleDeleteQuestion(q.id)}
-                            style={{ 
-                              padding: '6px 12px', 
-                              fontSize: '13px',
-                              background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
-                            }}
-                          >
-                            🗑️
-                          </button>
-                        </div>
-                      </div>
-                      <div className="options-list">
-                        {q.options.map((opt, i) => (
-                          <div 
-                            key={i} 
-                            className={`option-item ${i === q.correctIndex ? 'selected' : ''}`}
-                            style={{ cursor: 'default' }}
-                          >
-                            <span style={{ marginRight: '12px' }}>
-                              {i === q.correctIndex ? '✓' : '○'}
-                            </span>
-                            <span>{opt}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </>
+            </form>
+            <div className="stack">
+              <section className="paper">
+                <div className="spread">
+                  <h2>Questions · {questions.length}</h2>
+                  {quizId && (
+                    <button
+                      className="solid"
+                      disabled={edit !== null || busy}
+                      onClick={() => select("new")}
+                    >
+                      <FiPlus />
+                      Add question
+                    </button>
                   )}
                 </div>
+                {!quizId ? (
+                  <p>
+                    Save your quiz details first. You can then add multiple-choice questions and mark
+                    the correct answers here.
+                  </p>
+                ) : edit === "new" ? (
+                  <QuestionForm busy={busy} onSave={saveQuestion} cancel={() => select(null)} />
+                ) : (
+                  !questions.length && <p>This quiz has no questions yet.</p>
+                )}
+              </section>
+              {questions.map((q, i) => (
+                <section key={q.id} className="paper">
+                  {edit === q.id ? (
+                    <QuestionForm
+                      initial={q}
+                      busy={busy}
+                      onSave={saveQuestion}
+                      cancel={() => select(null)}
+                    />
+                  ) : (
+                    <Question q={q} index={i}>
+                      <button disabled={!!edit || busy} onClick={() => select(q.id)}>
+                        Edit question
+                      </button>
+                      <button
+                        className="low"
+                        disabled={!!edit || busy}
+                        onClick={() => {
+                          if (window.confirm("Delete this question?"))
+                            run(async () => {
+                              await deleteQuestion(quizId, q.id);
+                              set(questions.filter((x) => x.id !== q.id));
+                            });
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </Question>
+                  )}
+                </section>
               ))}
             </div>
-          )}
-        </div>
-      </div>
-    </>
+          </div>
+        </>
+      )}
+    </Desk>
   );
 }

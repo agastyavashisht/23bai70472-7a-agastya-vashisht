@@ -1,0 +1,332 @@
+.teacher .stack,
+.teacher .field {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.teacher .field {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.teacher .field :is(input:not([type="radio"]), textarea, select),
+.teacher .inbox input[type="search"] {
+  width: 100%;
+  font-weight: 400;
+  font-size: 14px;
+}
+.teacher textarea {
+  resize: vertical;
+}
+.teacher .field textarea::placeholder {
+  color: var(--muted);
+}
+.teacher .columns,
+.teacher .composegrid {
+  align-items: start;
+}
+.teacher .stack > h2 {
+  margin: 0;
+}
+.teacher .next .buddy {
+  max-width: 190px;
+}
+.teacher .outline {
+  border: 1px solid color-mix(in srgb, var(--primary) 36%, transparent);
+  padding: 10px 15px;
+  color: var(--ink);
+}
+.teacher .quizrow .row {
+  gap: 0;
+}
+.teacher .quizrow a {
+  padding: 7px;
+}
+.teacher .quizrow a svg {
+  width: 14px;
+}
+.teacher .metrics.paper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 16px 0;
+  gap: 0;
+  margin: 0;
+}
+.teacher .metrics.paper > * {
+  display: block;
+  text-align: left;
+  border-radius: 0;
+  padding: 3px clamp(14px, 2vw, 30px);
+  color: var(--ink);
+  font-weight: 400;
+}
+.teacher .metrics.paper > * + * {
+  border-left: 1px solid var(--line);
+}
+.teacher .metrics p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+.teacher .metrics svg {
+  height: 14px;
+  width: 14px;
+}
+.teacher .metrics .score {
+  font-size: 33px;
+  font-variant-numeric: tabular-nums;
+}
+.teacher .bars {
+  height: 92px;
+  margin: 35px 0 22px;
+}
+.teacher .composegrid,
+.teacher .pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.teacher .composegrid {
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.45fr);
+  gap: 20px;
+}
+.teacher .answer,
+.teacher .steps,
+.teacher .steps div,
+.teacher .attempt summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.teacher .answer input[type="radio"] {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.teacher .answer input:not([type="radio"]) {
+  flex: 1;
+}
+.teacher .option {
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 8px;
+}
+.teacher .right {
+  background: var(--soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.teacher .steps {
+  border-bottom: 1px solid var(--line);
+  gap: 30px;
+}
+.teacher .steps div {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 12px 0 16px;
+  border-bottom: 2px solid transparent;
+}
+.teacher .steps b {
+  border: 1px solid var(--line);
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+}
+.teacher .steps [aria-current] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.teacher .steps [aria-current] b {
+  background: var(--primary);
+  color: var(--on);
+}
+.teacher button.drop {
+  background: var(--soft);
+  min-height: 75px;
+  border: 1px dashed var(--primary);
+}
+.teacher button.drop.over {
+  background: var(--tint);
+}
+.teacher .attempt {
+  margin: 12px 0 0;
+}
+.teacher .attempt summary {
+  flex-wrap: wrap;
+  list-style: none;
+}
+.teacher .attempt summary:after {
+  content: "+";
+  font-size: 19px;
+}
+.teacher .attempt[open] summary:after {
+  content: "−";
+}
+.teacher .attempt summary span:first-child {
+  flex: 1;
+}
+.teacher .attempt .stack {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 18px;
+}
+.teacher .inbox > section:first-child {
+  max-height: 68vh;
+  overflow: auto;
+}
+.teacher .inbox input[type="search"] {
+  margin-bottom: 14px;
+}
+.teacher .subject h2 {
+  margin-bottom: 5px;
+}
+.teacher .stack [hidden] {
+  display: none;
+}
+@media (max-width: 1140px) {
+  .teacher .columns,
+  .teacher .composegrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teacher .columns > .stack:not(.paper) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .teacher .columns > .stack:not(.paper),
+  .teacher .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teacher .metrics.paper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .teacher .metrics.paper > :nth-child(odd) {
+    border-left: none;
+  }
+  .teacher .metrics .score {
+    font-size: 29px;
+  }
+  .teacher .quizrow {
+    flex-wrap: wrap;
+  }
+  .teacher .quizrow .row {
+    flex-basis: 100%;
+    padding-left: 40px;
+  }
+  .teacher .next .row {
+    gap: 6px;
+  }
+  .teacher .next .row a {
+    font-size: 12px;
+    padding: 9px;
+    gap: 4px;
+  }
+  .teacher .next .row a svg {
+    width: 14px;
+  }
+  .teacher .steps,
+  .teacher .steps div {
+    gap: 7px;
+  }
+  .teacher .steps div {
+    flex: 1;
+    font-size: 11px;
+    flex-direction: column;
+    text-align: center;
+  }
+  .teacher .attempt summary span:first-child {
+    flex-basis: 100%;
+  }
+  .teacher .inbox > section:first-child {
+    max-height: 235px;
+  }
+  .teacher .inbox {
+    align-items: start;
+  }
+  .teacher .metrics p {
+    font-size: 12px;
+  }
+}
+@media (max-width: 520px) {
+  .teacher .next h2 {
+    margin-top: 40px;
+  }
+}
+
+.teacher main input[type="search"] {
+  width: min(260px, 100%);
+}
+.teacher .person small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+}
+.teacher .inbox .person {
+  flex-wrap: nowrap;
+}
+.teacher .inbox .initial {
+  width: 35px;
+  height: 35px;
+}
+.teacher .inbox .person div {
+  min-width: 0;
+}
+.teacher .attempt summary span:first-child {
+  min-width: 0;
+}
+.teacher .attempt summary .quiet {
+  display: block;
+}
+.teacher .spread > h2 {
+  color: var(--ink);
+}
+.teacher .field :is(input, textarea, select) {
+  max-width: 100%;
+}
+.teacher .metrics.paper > a {
+  cursor: pointer;
+}
+@media (max-width: 420px) {
+  .teacher .next .row a {
+    padding: 9px 6px;
+  }
+  .teacher .metrics p {
+    gap: 2px;
+  }
+}
+
+.teacher .inbox > section:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.teacher .inbox .conversation {
+  flex: 1;
+  max-height: 50svh;
+}
+.teacher .inbox .compose {
+  margin-top: auto;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  max-width: none;
+  flex-direction: row;
+  flex-wrap: nowrap;
+}
+.teacher .inbox .compose input {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+}
+
