@@ -60,7 +60,7 @@
   font-weight: 600;
   line-height: 1.45;
 }
-.student :is(p, .quiet, .score span, header span, .paper > .spread:last-child) {
+.student :is(p, .quiet, .score span, header:not(.examtop) span, .paper > .spread:last-child) {
   font:
     normal 13px/1.6 Inter,
     system-ui,
@@ -119,7 +119,7 @@
   height: 17px;
   vertical-align: middle;
 }
-.student :is(.row, .spread, .line, .details, .person, .compose, .examtop) {
+.student :is(.row, .spread, .line, .details, .person, .compose) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -127,8 +127,7 @@
 .student :is(.row, .spread, .details) {
   flex-wrap: wrap;
 }
-.student .spread,
-.student .examtop {
+.student .spread {
   justify-content: space-between;
 }
 .student .grow {
@@ -408,6 +407,41 @@
 .student .mark {
   color: var(--primary);
 }
+.student .quiz-state {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  margin: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  text-transform: capitalize;
+  vertical-align: middle;
+}
+.student .quiz-state.open {
+  color: var(--primary);
+  background: var(--soft);
+}
+.student .quiz-state.draft {
+  border-style: dashed;
+  color: var(--ink);
+}
+.student .exam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+@media (max-width: 600px) {
+  .student .line:has(.exam-actions) {
+    flex-wrap: wrap;
+  }
+  .student .exam-actions:has(a + *) {
+    width: 100%;
+  }
+}
 .student .low,
 .student .warn {
   color: var(--alert);
@@ -537,12 +571,97 @@
   z-index: 3;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
-  padding: 15px 5%;
 }
-.student .examtop span {
-  font-variant-numeric: tabular-nums;
+.student .exam-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "title camera timer review";
+  align-items: center;
+  gap: clamp(14px, 2.4vw, 36px);
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 10px clamp(24px, 4vw, 64px);
+}
+.student .exam-title {
+  grid-area: title;
+  min-width: 0;
+}
+.student .exam-title > * {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.student .exam-title strong {
+  font-size: 17px;
+}
+.student.exam .exam-strip .camera-info p {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.student .exam-time {
+  grid-area: timer;
+  font: 650 17px/1.3 Inter, system-ui, sans-serif;
   color: var(--ink);
-  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.student .exam-time.urgent {
+  color: var(--alert);
+}
+.student .exam-review-toggle {
+  grid-area: review;
+  gap: 0;
+  white-space: nowrap;
+}
+.student .exam-review-toggle span,
+.student .practice-camera button span {
+  white-space: pre;
+  color: inherit;
+  font: inherit;
+}
+.student .camera-dock {
+  grid-area: camera;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.student .camera-dock video:not([hidden]) {
+  display: block;
+  background: #08090c;
+  width: clamp(112px, 15vh, 152px);
+  aspect-ratio: 4/3;
+  object-fit: contain;
+  transform: scaleX(-1);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.student .camera-info {
+  max-width: 185px;
+}
+.student .practice-camera button {
+  background: var(--soft);
+  gap: 0;
+}
+.student .practice-camera button svg {
+  margin-right: 6px;
+}
+.student .practice-camera p {
+  margin-top: 3px;
+}
+.student.exam .exam-strip .camera-info .camera-issue {
+  color: var(--alert);
+}
+.student .submit-review > p {
+  margin-bottom: 18px;
+}
+.student .submit-review > .spread {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 16px;
+}
+.student .examarea :is(button, input, select, textarea, summary) {
+  scroll-margin-top: 155px;
 }
 .student .examarea {
   display: grid;
@@ -578,16 +697,6 @@
   background: var(--soft);
   border-color: var(--primary);
 }
-.student .navigator video {
-  display: block;
-  max-width: 100%;
-  background: #08090c;
-  aspect-ratio: 4/3;
-  object-fit: cover;
-  transform: scaleX(-1);
-  border-radius: 10px;
-  margin: 14px auto;
-}
 .student .numbers {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -616,10 +725,12 @@
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
-.student details textarea {
+.student .examarea details textarea {
   width: 100%;
   display: block;
   margin: 12px 0;
+  min-height: 85px;
+  resize: vertical;
 }
 @media (max-width: 1080px) {
   .student {
@@ -666,9 +777,6 @@
   .student .examarea {
     grid-template-columns: minmax(0, 1fr);
   }
-  .student .navigator video {
-    max-width: 180px;
-  }
   .student .numbers {
     grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
   }
@@ -680,13 +788,6 @@
   }
   .student .next .buddy {
     margin: 0;
-  }
-  .student .examtop {
-    padding: 10px 15px;
-    flex-wrap: wrap;
-  }
-  .student .examtop > div {
-    width: 100%;
   }
   .student .details {
     gap: 8px;
@@ -762,18 +863,6 @@
 .student .line .low {
   font-size: 17px;
 }
-.student .navigator h3 {
-  margin-top: 16px;
-}
-.student .examtop strong {
-  font-size: 17px;
-}
-.student .examtop span {
-  font-size: 17px;
-}
-.student .examtop > div {
-  max-width: 52%;
-}
 .student .examarea .choice {
   font-size: 16px;
   min-height: 56px;
@@ -794,9 +883,6 @@
   color: var(--ink);
 }
 @media (max-width: 800px) {
-  .student .examtop > div {
-    max-width: 100%;
-  }
   .student .navigator {
     grid-row: 2;
   }
@@ -822,3 +908,109 @@
 .student .notices summary svg{margin:0 6px}
 .student .compose{flex-direction:row;max-width:none;flex-wrap:nowrap}
 .student .compose input{width:0;min-width:0}
+
+@media (max-width: 900px) {
+  .student .exam-strip {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "camera title title" "camera timer review";
+    padding: 8px 14px;
+    gap: 4px 14px;
+  }
+  .student .exam-strip:not(:has(.camera-dock)) {
+    grid-template-columns: 0 minmax(0, 1fr) auto;
+  }
+  .student .exam-title p {
+    display: none;
+  }
+  .student .exam-title strong {
+    font-size: 15px;
+  }
+  .student .exam-time {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .student .camera-dock {
+    flex-direction: column;
+    gap: 3px;
+    width: 108px;
+    text-align: center;
+  }
+  .student .camera-dock video:not([hidden]) {
+    width: 96px;
+  }
+  .student .camera-dock button {
+    min-height: 31px;
+    font-size: 12px;
+    padding: 5px 6px;
+    width: 100%;
+  }
+  .student .camera-info {
+    width: 100%;
+  }
+  .student.exam .exam-strip .camera-info p {
+    font-size: 11px;
+  }
+  .student .practice-camera video:not([hidden]) + .camera-info p,
+  .student .practice-camera button span,
+  .student .practice-camera button svg {
+    display: none;
+  }
+  .student .camera-dock:has(.camera-issue) {
+    width: auto;
+    max-width: 132px;
+  }
+}
+@media (max-width: 480px) {
+  .student .exam-strip {
+    gap: 4px 9px;
+    padding: 7px 10px;
+  }
+  .student .exam-review-toggle span {
+    display: none;
+  }
+  .student .examtop .solid {
+    padding: 8px 10px;
+  }
+  .student .exam-time {
+    font-size: 14px;
+  }
+  .student .camera-dock {
+    width: 90px;
+  }
+  .student .camera-dock video:not([hidden]) {
+    width: 88px;
+  }
+  .student .camera-info strong {
+    font-size: 12px;
+  }
+  .student .camera-dock:has(.camera-issue) {
+    max-width: 100px;
+  }
+}
+@media (max-width: 370px) {
+  .student .exam-time svg {
+    display: none;
+  }
+  .student .examtop .solid {
+    padding: 7px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 540px) {
+  .student .exam-strip {
+    padding-block: 4px;
+  }
+  .student .camera-dock video:not([hidden]) {
+    width: 72px;
+  }
+}
+@media (min-width: 560px) and (max-width: 900px) and (max-height: 540px) {
+  .student .camera-dock {
+    width: auto;
+    flex-direction: row;
+    gap: 8px;
+  }
+  .student .camera-info {
+    max-width: 110px;
+  }
+}

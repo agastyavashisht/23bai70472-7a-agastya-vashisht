@@ -9,7 +9,7 @@ A full-stack web application for educational institutions to manage quizzes, syl
 ## Table of Contents
 
 1. [Quick Start](#quick-start)
-2. [Demo Credentials](#demo-credentials)
+2. [Practice workspace](#practice-workspace)
 3. [Features](#features)
 4. [Architecture](#architecture)
 5. [Tech Stack](#tech-stack)
@@ -79,17 +79,11 @@ npm run dev
 
 ---
 
-## Demo Credentials
+## Practice workspace
 
-One-click demo login buttons are on the login page. Accounts are created automatically on first use.
+Choose **Student**, **Teacher** or **Admin** on the sign-in page. The demo uses sample data in memory and requires no credentials. Switch roles in one tab to see how quiz publishing, attempts and reporting work together. Reloading resets the workspace.
 
-| Role | Email | Password | Access |
-|------|-------|----------|--------|
-| 👨‍💼 Admin | `admin@quiz.com` | `admin123` | Full system — approve users, manage roles, analytics |
-| 👨‍🏫 Teacher | `teacher@quiz.com` | `teacher123` | Create quizzes, upload syllabus, view reports |
-| 🎓 Student | `student@quiz.com` | `student123` | Take quizzes, AI tutor, goals, study groups |
-
-> ⚠️ Change these credentials before any production deployment.
+For the optional camera preview and information about real accounts, see [Practice access](DEMO_CREDENTIALS.md).
 
 ---
 

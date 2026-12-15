@@ -11,7 +11,7 @@ const checkTensorFlowAvailability = async () => {
     await import(/* @vite-ignore */ '@tensorflow/tfjs');
     tfAvailable = true;
     return true;
-  } catch (error) {
+  } catch {
     console.warn('TensorFlow not available. AI monitoring will use fallback mode.');
     tfAvailable = false;
     return false;

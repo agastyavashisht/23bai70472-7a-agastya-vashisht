@@ -4,6 +4,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "../../firebase/firebase";
 import { AuthContext } from "../../context/AuthContext";
 import { ToastContext } from "../../context/ToastContext";
+import { scoreOf } from "../../utils/assessment";
 
 export default function Goals({ stats, myAttempts }) {
   const { currentUser } = useContext(AuthContext);
@@ -16,6 +17,9 @@ export default function Goals({ stats, myAttempts }) {
   });
   const [showSetGoals, setShowSetGoals] = useState(false);
   const [editGoals, setEditGoals] = useState(goals);
+  const [saving, setSaving] = useState(false);
+  const [load, setLoad] = useState("loading");
+  const [revision, retry] = useState(0);
 
   const now = useClock();
   useEffect(() => {
@@ -26,16 +30,19 @@ export default function Goals({ stats, myAttempts }) {
           setGoals(snapshot.data());
           setEditGoals(snapshot.data());
         }
+        if (live) setLoad("ready");
       })
       .catch(() => {
-        if (live) error("Could not load your saved targets. Reopen Goals to retry.");
+        if (live) setLoad("failed");
       });
     return () => {
       live = false;
     };
-  }, [currentUser.uid, error]);
+  }, [currentUser.uid, revision]);
   const saveGoals = async (e) => {
     e.preventDefault();
+    if (saving || !showSetGoals || load !== "ready") return;
+    setSaving(true);
     try {
       await setDoc(doc(db, "studentGoals", currentUser.uid), editGoals);
       setGoals(editGoals);
@@ -44,9 +51,26 @@ export default function Goals({ stats, myAttempts }) {
     } catch (err) {
       console.error("Error saving goals:", err);
       error("Error saving goals", 3000);
+    } finally {
+      setSaving(false);
     }
   };
 
+  if (load === "loading") return <p role="status">Loading targets…</p>;
+  if (load === "failed")
+    return (
+      <p role="alert">
+        Couldn’t load targets.{" "}
+        <button
+          onClick={() => {
+            setLoad("loading");
+            retry((n) => n + 1);
+          }}
+        >
+          Try again
+        </button>
+      </p>
+    );
   const targets = [
     ["targetScore", "Average score", stats.avgScore, 100],
     [
@@ -54,11 +78,7 @@ export default function Goals({ stats, myAttempts }) {
       "Exams in the last 7 days",
       myAttempts.filter((a) => at(a.submittedAt) > now - 604800000).length,
     ],
-    [
-      "perfectScores",
-      "Perfect scores",
-      myAttempts.filter((a) => a.total && a.score === a.total).length,
-    ],
+    ["perfectScores", "Perfect scores", myAttempts.filter((a) => scoreOf(a) === 100).length],
     ["streak", "Consecutive days", stats.streak],
   ];
   return (
@@ -66,6 +86,7 @@ export default function Goals({ stats, myAttempts }) {
       <div className="spread">
         <h2>Learning targets</h2>
         <button
+          disabled={saving}
           onClick={() => {
             setEditGoals(goals);
             setShowSetGoals(!showSetGoals);
@@ -81,6 +102,7 @@ export default function Goals({ stats, myAttempts }) {
               <strong>{label}</strong>
               {showSetGoals ? (
                 <input
+                  disabled={saving}
                   aria-label={label}
                   type="number"
                   min="1"
@@ -104,7 +126,11 @@ export default function Goals({ stats, myAttempts }) {
             <progress aria-label={label} max={goals[key]} value={value} />
           </div>
         ))}
-        {showSetGoals && <button className="solid">Save goals</button>}
+        {showSetGoals && (
+          <button className="solid" disabled={saving}>
+            {saving ? "Saving…" : "Save goals"}
+          </button>
+        )}
       </form>
     </section>
   );

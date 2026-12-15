@@ -21,12 +21,12 @@ import { getAllUsers } from "../../services/userService";
 import { AuthContext } from "../../context/AuthContext";
 import { ToastContext } from "../../context/ToastContext";
 import { Mascot } from "../../components/CloudGuide";
-import { at, date } from "../Student/workspaceTools";
+import { at, date, useClock } from "../Student/workspaceTools";
+import { matchesQuizFilter, quizStatus } from "../../utils/assessment";
 import Desk, { Actions, Metrics, Switches } from "./Desk";
 import SubjectManager from "./SubjectManager";
 import EditQuiz from "./EditQuiz";
 
-const closed = (q) => q.deadline && at(q.deadline) <= Date.now();
 const when = (d) => date(d, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export default function TeacherDashboard() {
@@ -128,9 +128,10 @@ export default function TeacherDashboard() {
 }
 
 function Overview({ quizzes, attempts, dark, flagged, name }) {
-  const [paused, pause] = useState(false);
+  const now = useClock();
+  const [paused, pause] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const due = quizzes
-    .filter((q) => q.status !== "draft" && q.deadline && !closed(q))
+    .filter((q) => q.deadline && quizStatus(q, now) === "open")
     .sort((a, b) => at(a.deadline) - at(b.deadline));
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
@@ -229,6 +230,7 @@ function Overview({ quizzes, attempts, dark, flagged, name }) {
   );
 }
 function QuizRows({ quizzes, attempts, full }) {
+  const now = useClock();
   if (!quizzes.length) return <p className="empty">No quizzes to show.</p>;
   return quizzes.map((q) => {
     const n = attempts.filter((a) => a.quizId === q.id).length;
@@ -239,7 +241,7 @@ function QuizRows({ quizzes, attempts, full }) {
         </div>
         <div className="grow">
           <h3>
-            {q.title} {q.status === "draft" && <small> · Draft</small>}
+            {q.title} <span className={"quiz-state " + quizStatus(q, now)}>{quizStatus(q, now)}</span>
           </h3>
           <p>
             {q.topic} · {q.duration} min · {n} {n === 1 ? "attempt" : "attempts"}
@@ -247,7 +249,7 @@ function QuizRows({ quizzes, attempts, full }) {
           {full && (
             <p>
               {q.aiGenerated ? "AI generated" : "Manual"} ·{" "}
-              {q.deadline ? (closed(q) ? "Closed " : "Due ") + when(q.deadline) : "No deadline"}
+              {q.deadline ? "Deadline " + when(q.deadline) : "No deadline"}
             </p>
           )}
         </div>
@@ -266,18 +268,16 @@ function QuizRows({ quizzes, attempts, full }) {
   });
 }
 function Library({ quizzes, attempts, clear, removing }) {
-  const [params] = useSearchParams();
-  const [filter, setFilter] = useState(params.get("filter") === "ai" ? "ai" : "all");
+  const now = useClock();
+  const [params, setParams] = useSearchParams();
+  const filter = ["open", "draft", "closed", "ai", "manual"].includes(params.get("filter"))
+    ? params.get("filter")
+    : "all";
   const [term, search] = useState("");
   const items = quizzes.filter(
     (q) =>
       (q.title + " " + q.topic).toLowerCase().includes(term.trim().toLowerCase()) &&
-      (filter === "all" ||
-        (filter === "ai"
-          ? q.aiGenerated
-          : filter === "draft"
-            ? q.status === "draft"
-            : q.status !== "draft" && closed(q))),
+      matchesQuizFilter(q, filter, now),
   );
   return (
     <>
@@ -296,12 +296,14 @@ function Library({ quizzes, attempts, clear, removing }) {
           <Switches
             items={[
               ["all", "All quizzes"],
-              ["ai", "AI generated"],
+              ["open", "Open"],
               ["draft", "Drafts"],
               ["closed", "Closed"],
+              ["ai", "AI generated"],
+              ["manual", "Manual"],
             ]}
             value={filter}
-            onChange={setFilter}
+            onChange={(filter) => setParams({ tab: "quizzes", filter })}
           />
           <p>
             {items.length} of {quizzes.length}

@@ -1,7 +1,7 @@
 import { build, normalizePath } from "vite";
 import path from "node:path";
 
-// A second entry uses the real UI with a memory-only adapter. Firebase and camera
+// A second entry uses the real UI with a memory-only adapter. Firebase and AI monitoring
 // modules must never be bundled into this deliberately unauthenticated workspace.
 export async function buildDemo() {
   const sandbox = {
@@ -16,13 +16,6 @@ export async function buildDemo() {
         return normalizePath(path.resolve("demo/store.jsx"));
     },
     transform(code, id) {
-      if (id.endsWith("/Workspace.jsx"))
-        return code.replace(
-          "Allow camera access for exam monitoring.",
-          "Practice only. Camera and monitoring are off.",
-        );
-      if (id.endsWith("/StudentDashboard.jsx"))
-        return code.replaceAll("Camera required", "Practice demo");
       if (id.endsWith("/Accounts.jsx"))
         return code
           .replace("Verification email sent.", "Practice account added. No email was sent.")

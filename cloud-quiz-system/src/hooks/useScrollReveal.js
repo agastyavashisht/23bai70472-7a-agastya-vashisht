@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, createRef, useMemo } from "react";
 
 /**
  * Intersection Observer hook for scroll reveal animations
  * @param {object} options - threshold, rootMargin
  */
-export function useScrollReveal(options = {}) {
+const defaults = {};
+export function useScrollReveal(options = defaults) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
 
@@ -19,12 +20,12 @@ export function useScrollReveal(options = {}) {
           observer.unobserve(el); // fire once
         }
       },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px', ...options }
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px", ...options },
     );
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [options]);
 
   return [ref, visible];
 }
@@ -34,33 +35,40 @@ export function useScrollReveal(options = {}) {
  * Returns array of [ref, visible] pairs
  */
 export function useStaggerReveal(count, baseDelay = 80) {
-  const refs = Array.from({ length: count }, () => useRef(null));
+  const refs = useMemo(() => Array.from({ length: count }, () => createRef()), [count]);
   const [visibles, setVisibles] = useState(Array(count).fill(false));
 
   useEffect(() => {
+    const timers = [];
     const observers = refs.map((ref, i) => {
-      if (!ref.current) return null;
+      const el = ref.current;
+      if (!el) return null;
       const observer = new IntersectionObserver(
         ([entry]) => {
           if (entry.isIntersecting) {
-            setTimeout(() => {
-              setVisibles(prev => {
-                const next = [...prev];
-                next[i] = true;
-                return next;
-              });
-            }, i * baseDelay);
-            observer.unobserve(ref.current);
+            timers.push(
+              setTimeout(() => {
+                setVisibles((prev) => {
+                  const next = [...prev];
+                  next[i] = true;
+                  return next;
+                });
+              }, i * baseDelay),
+            );
+            observer.unobserve(el);
           }
         },
-        { threshold: 0.1 }
+        { threshold: 0.1 },
       );
-      observer.observe(ref.current);
+      observer.observe(el);
       return observer;
     });
 
-    return () => observers.forEach(o => o?.disconnect());
-  }, []);
+    return () => {
+      observers.forEach((o) => o?.disconnect());
+      timers.forEach(clearTimeout);
+    };
+  }, [refs, baseDelay]);
 
-  return refs.map((ref, i) => [ref, visibles[i]]);
+  return refs.map((ref, i) => [ref, !!visibles[i]]);
 }

@@ -6,6 +6,7 @@ import { doc, setDoc } from "firebase/firestore";
 import { auth, db } from "../../firebase/firebase";
 import { useNavigate } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
+import { isRetiredAccount } from "./retiredAccounts";
 export default function Signup() {
   const [step, setStep] = useState(1);
   const [role, setRole] = useState("student");
@@ -27,6 +28,10 @@ export default function Signup() {
 
   const handleSignup = async (e) => {
     e.preventDefault();
+    if (isRetiredAccount(email)) {
+      warning("This demo address is retired. Use an email you can verify.", 5000);
+      return;
+    }
     if (password.length < 6) {
       warning("Password must be at least 6 characters.", 3000);
       return;

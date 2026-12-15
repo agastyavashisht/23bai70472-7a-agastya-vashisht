@@ -147,20 +147,18 @@ const quizzes = ["Network fundamentals", "Internet protocols", "Routing practice
   deadline: now + day * (i + 1),
   status: i === 2 ? "draft" : "published",
 }));
-const attempts = people
-  .slice(0, 10)
-  .map((u, i) => ({
-    id: id(),
-    studentId: u.id,
-    quizId: "q0",
-    teacherId: "teacher",
-    quizTitle: quizzes[0].title,
-    total: 8,
-    score: 3 + (i % 6),
-    submittedAt: now - i * 3600000,
-    suspiciousActivity: i === 2,
-    activityCount: i === 2 ? 6 : 0,
-  }));
+const attempts = people.slice(0, 10).map((u, i) => ({
+  id: id(),
+  studentId: u.id,
+  quizId: "q0",
+  teacherId: "teacher",
+  quizTitle: quizzes[0].title,
+  total: 8,
+  score: 3 + (i % 6),
+  submittedAt: now - i * 3600000,
+  suspiciousActivity: i === 2,
+  activityCount: i === 2 ? 6 : 0,
+}));
 const data = {
   users,
   quizzes,
@@ -189,7 +187,10 @@ export const serverTimestamp = () => Date.now(),
   query = (ref, ...ops) => ({ ...ref, ops });
 function snapshot(ref) {
   if (ref.id) {
-    const value = rows(ref).find((v) => v.id === ref.id);
+    let value = rows(ref).find((v) => v.id === ref.id);
+    if (value && ref.path === "quizzes" && sessions.has(ref.id)) {
+      value = { ...value, practiceEndsAt: sessions.get(ref.id).endsAt };
+    }
     return { id: ref.id, ref, exists: () => !!value, data: () => value && structuredClone(value) };
   }
   const list = (ref.ops || []).reduce((a, fn) => fn(a), [...rows(ref)]);
@@ -227,8 +228,34 @@ export function writeBatch() {
   };
 }
 const sessions = new Map(),
+  timers = new Map(),
   reviews = new Map(),
   drafts = new Map();
+
+function finish(s, time) {
+  const result = grade(s, time);
+  attempts.push({ ...result.attempt, id: s.id });
+  reviews.set(s.id, { ...result.attempt, ...result.review });
+  clearTimeout(timers.get(s.quizId));
+  timers.delete(s.quizId);
+  sessions.delete(s.quizId);
+  notify();
+  return { resultId: s.id };
+}
+
+// Role switches unmount the exam screen. Keep its deadline running in the store
+// and always grade the most recent checkpoint, not the initial session.
+function scheduleDeadline(quizId, attemptId) {
+  const current = sessions.get(quizId);
+  if (!current || current.id !== attemptId) return;
+  const t = Date.now();
+  if (t >= current.endsAt) return finish(current, t);
+  timers.set(
+    quizId,
+    setTimeout(() => scheduleDeadline(quizId, attemptId), Math.min(current.endsAt - t, 2147483647)),
+  );
+}
+
 export async function examRequest(quizId, action, input = {}) {
   const t = Date.now();
   let s = sessions.get(quizId);
@@ -237,8 +264,8 @@ export async function examRequest(quizId, action, input = {}) {
   );
   if (completed && quizzes.find((q) => q.id === quizId)?.singleAttempt)
     return { resultId: completed.id };
-  if (input.id && reviews.has(input.id)) return { resultId: input.id };
-  if (!s && action === "start")
+  if (input.id && reviews.get(input.id)?.quizId === quizId) return { resultId: input.id };
+  if (!s && action === "start") {
     s = begin(
       quizzes.find((q) => q.id === quizId),
       structuredClone(data["quizzes/" + quizId + "/questions"] || []),
@@ -246,16 +273,14 @@ export async function examRequest(quizId, action, input = {}) {
       id(),
       t,
     );
-  if (!s) throw Error("Restart the practice quiz.");
+  }
+  if (!s || (action !== "start" && input.id !== s.id)) throw Error("Restart the practice quiz.");
   s = checkpoint(s, input, t);
   sessions.set(quizId, s);
-  if (action === "submit" || t >= s.endsAt) {
-    const result = grade(s, t);
-    attempts.push({ ...result.attempt, id: s.id });
-    reviews.set(s.id, { ...result.attempt, ...result.review });
-    sessions.delete(quizId);
-    notify();
-    return { resultId: s.id };
+  if (action === "submit" || t >= s.endsAt) return finish(s, t);
+  if (!timers.has(quizId)) {
+    const expired = scheduleDeadline(quizId, s.id);
+    if (expired) return expired;
   }
   return publicSession(s, t);
 }

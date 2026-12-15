@@ -489,7 +489,7 @@ function SignupForm({ onSwitch }) {
   };
 
   const handleCancel = async () => {
-    if (createdUser) { try { await deleteUser(createdUser); } catch {} }
+    if (createdUser) { try { await deleteUser(createdUser); } catch { error("Could not cancel registration. Try again."); return; } }
     setStep(1); setCreatedUser(null);
   };
 
@@ -630,7 +630,7 @@ export default function AuthPage() {
   const navigate = useNavigate();
 
   // Determine initial mode from route
-  const [mode, setMode] = useState(location.pathname === "/signup" ? "signup" : "login");
+  const mode = location.pathname === "/signup" ? "signup" : "login";
   const [animating, setAnimating] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -640,17 +640,11 @@ export default function AuthPage() {
     return () => clearTimeout(t);
   }, []);
 
-  // Sync mode with URL
-  useEffect(() => {
-    setMode(location.pathname === "/signup" ? "signup" : "login");
-  }, [location.pathname]);
-
   const switchMode = () => {
     if (animating) return;
     setAnimating(true);
     const next = mode === "login" ? "signup" : "login";
     setTimeout(() => {
-      setMode(next);
       navigate(next === "signup" ? "/signup" : "/");
       setAnimating(false);
     }, 350);

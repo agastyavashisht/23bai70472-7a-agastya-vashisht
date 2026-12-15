@@ -1,6 +1,6 @@
 import { useState, useContext, useEffect } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
-import { FiFlag, FiArrowLeft } from "react-icons/fi";
+import { FiFlag, FiArrowLeft, FiRefreshCw } from "react-icons/fi";
 import {
   getQuizById,
   getAllQuizzes,
@@ -11,20 +11,25 @@ import { getUserById } from "../../services/userService";
 import { AuthContext } from "../../context/AuthContext";
 import Desk, { Metrics, Switches } from "./Desk";
 import { at, date } from "../Student/workspaceTools";
+import { percent, scoreOf, summarizeScores } from "../../utils/assessment";
 
 const stamp = (t) => date(t, { dateStyle: "medium", timeStyle: "short" });
-const percent = (n) => (Number.isFinite(n) ? Number(n.toFixed(1)) + "%" : "—");
 export default function AllReports() {
   const { quizId } = useParams();
   return <Reports key={quizId || "all"} quizId={quizId} />;
 }
 function Reports({ quizId }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { currentUser } = useContext(AuthContext);
   const [data, set] = useState(null);
   const [quiz, choose] = useState("");
   const [term, search] = useState("");
-  const [filter, change] = useState(params.get("flagged") === "1" ? "flag" : "all");
+  const filter = params.get("flagged") === "1" ? "flag" : "all";
+  const [revision, reload] = useState(0);
+  function refresh() {
+    set(null);
+    reload((n) => n + 1);
+  }
   useEffect(() => {
     let live = true;
 
@@ -39,18 +44,24 @@ function Reports({ quizId }) {
         : await getAttemptsByTeacher(currentUser.uid, mine);
       const users = new Map();
       await Promise.all(
-        [...new Set(list.map((a) => a.studentId))].map(async (id) => {
+        [...new Set(list.map((a) => a.studentId).filter(Boolean))].map(async (id) => {
           const u = await getUserById(id).catch(() => null);
-          users.set(id, u?.email || u?.displayName || "Unknown student");
+          users.set(id, u);
         }),
       );
       if (live)
         set({
           mine,
+          updated: Date.now(),
           list: list
             .map((a) => ({
               ...a,
-              name: users.get(a.studentId),
+              name:
+                users.get(a.studentId)?.name ||
+                users.get(a.studentId)?.displayName ||
+                users.get(a.studentId)?.email ||
+                "Unknown student",
+              email: users.get(a.studentId)?.email || "",
               title: a.quizTitle || lookup.get(a.quizId),
             }))
             .sort((a, b) => at(b.submittedAt) - at(a.submittedAt)),
@@ -62,17 +73,16 @@ function Reports({ quizId }) {
     return () => {
       live = false;
     };
-  }, [quizId, currentUser.uid]);
-  const selected = quizId || quiz;
+  }, [quizId, currentUser.uid, revision]);
+  const selected = quizId || (data?.mine?.some((q) => q.id === quiz) ? quiz : "");
   const attempts = (data?.list || []).filter(
     (a) =>
-      (!selected || a.quizId === selected) && a.name.toLowerCase().includes(term.toLowerCase().trim()),
+      (!selected || a.quizId === selected) &&
+      (a.name + " " + a.email).toLowerCase().includes(term.toLowerCase().trim()),
   );
   const flagged = attempts.filter((a) => a.suspiciousActivity);
   const visible = filter === "flag" ? flagged : attempts;
-  const scores = attempts.filter((a) => a.total > 0).map((a) => (100 * a.score) / a.total);
-  const average = scores.reduce((sum, s) => sum + s, 0) / scores.length;
-  const pass = scores.filter((s) => s >= 50).length / scores.length;
+  const { scores, average, passRate } = summarizeScores(visible);
   return (
     <Desk active="reports" title={quizId ? data?.mine?.[0]?.title || "Quiz results" : "Reports"}>
       {quizId && (
@@ -85,16 +95,20 @@ function Reports({ quizId }) {
         </div>
       )}
       {!data ? (
-        <p>Loading results…</p>
+        <p role="status">Loading results…</p>
       ) : data.failed ? (
         <p className="low" role="alert">
-          Could not open these results.
+          Could not open these results. <button onClick={refresh}>Try again</button>
         </p>
       ) : (
         <>
-          <div className="spread">
+          <div className="spread report-controls">
             {!quizId && (
-              <select value={quiz} onChange={(e) => choose(e.target.value)} aria-label="Filter by quiz">
+              <select
+                value={selected}
+                onChange={(e) => choose(e.target.value)}
+                aria-label="Filter by quiz"
+              >
                 <option value="">All quizzes</option>
                 {data.mine.map((q) => (
                   <option key={q.id} value={q.id}>
@@ -108,28 +122,50 @@ function Reports({ quizId }) {
               aria-label="Search students"
               value={term}
               onChange={(e) => search(e.target.value)}
-              placeholder="Search by student email"
+              placeholder="Student name or email"
             />
+            <div className="row">
+              <p>Updated {date(data.updated, { timeStyle: "short" })}</p>
+              <button className="outline" onClick={refresh}>
+                <FiRefreshCw /> Refresh
+              </button>
+            </div>
+          </div>
+          <div className="spread">
+            <Switches
+              value={filter}
+              onChange={(key) => setParams(key === "flag" ? { flagged: "1" } : {})}
+              items={[
+                ["all", "All attempts (" + attempts.length + ")"],
+                ["flag", "Flagged (" + flagged.length + ")"],
+              ]}
+            />
+            {((selected && !quizId) || term || filter === "flag") && (
+              <button
+                onClick={() => {
+                  choose("");
+                  search("");
+                  setParams({});
+                }}
+              >
+                Clear filters
+              </button>
+            )}
           </div>
           <Metrics
             items={[
-              ["Attempts", attempts.length],
-              ["Students", new Set(attempts.map((a) => a.studentId)).size],
+              ["Attempts", visible.length],
+              ["Students", new Set(visible.map((a) => a.studentId).filter(Boolean)).size],
               ["Average score", percent(average)],
-              ["Pass rate", percent(pass * 100)],
+              ["Pass rate", percent(passRate)],
             ]}
           />
           <section className="paper">
             <div className="spread">
               <h2>Student attempts</h2>
-              <Switches
-                value={filter}
-                onChange={change}
-                items={[
-                  ["all", "All attempts"],
-                  ["flag", "Flagged (" + flagged.length + ")"],
-                ]}
-              />
+              <p role="status">
+                {visible.length} matching · {scores.length} graded
+              </p>
             </div>
             <p>
               Pass mark 50%{" "}
@@ -144,6 +180,7 @@ function Reports({ quizId }) {
                 <summary>
                   <span>
                     {a.name}
+                    {a.email && a.email !== a.name && <span className="quiet">{a.email}</span>}
                     <span className="quiet">
                       {a.title} · {stamp(a.submittedAt)}
                     </span>
@@ -154,7 +191,9 @@ function Reports({ quizId }) {
                     </span>
                   )}
                   <strong>
-                    {a.score}/{a.total} · {percent((100 * a.score) / a.total)}
+                    {scoreOf(a) === null
+                      ? "Ungraded"
+                      : a.score + "/" + a.total + " · " + percent(scoreOf(a))}
                   </strong>
                 </summary>
                 <div className="stack">

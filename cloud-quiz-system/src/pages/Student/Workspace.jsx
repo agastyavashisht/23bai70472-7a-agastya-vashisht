@@ -22,6 +22,7 @@ import { auth } from "../../firebase/firebase";
 import "../../styles/student.css";
 
 import { date, at, sections, useStudentTheme, useClock } from "./workspaceTools";
+import { scoreOf } from "../../utils/assessment";
 export default function Workspace({
   active,
   title,
@@ -129,6 +130,13 @@ export function ExamButton({ quiz, label = "View exam", primary = false }) {
   const now = useClock();
   const expired = quiz.deadline && at(quiz.deadline) <= now;
   if (expired) return <span className="quiet">Closed</span>;
+  if (import.meta.env.MODE === "demo" && quiz.practiceEndsAt) {
+    return (
+      <Link className={primary ? "solid" : "link"} to={"/quiz/" + quiz.id}>
+        Resume exam <FiArrowUpRight />
+      </Link>
+    );
+  }
   return (
     <>
       <button className={primary ? "solid" : "link"} onClick={() => setOpen(true)}>
@@ -170,11 +178,14 @@ function Review({ quiz, close, start }) {
       )}
       <p className="row">
         <FiVideo />
-        Allow camera access for exam monitoring.
+        {import.meta.env.MODE === "demo"
+          ? "You can turn on a private camera preview during practice. No recording or monitoring."
+          : "Allow camera access for exam monitoring."}
       </p>
       <p>
-        Stay on the exam tab. Answers save automatically. Reopening resumes the same timer. When time
-        runs out, only saved answers count.
+        {import.meta.env.MODE === "demo"
+          ? "Answers save in this tab. The timer keeps running when you switch roles. Reloading resets the demo."
+          : "Stay on the exam tab. Answers save automatically. Reopening resumes the same timer. When time runs out, only saved answers count."}
       </p>
       <div className="spread">
         <button onClick={close}>Go back</button>
@@ -214,17 +225,24 @@ export function Exams({ items, completed = false }) {
         </p>
         {q.attempt && (
           <p>
-            Latest score: {q.attempt.score}/{q.attempt.total}
+            {scoreOf(q.attempt) === null
+              ? "Ungraded"
+              : "Latest score: " + q.attempt.score + "/" + q.attempt.total}
           </p>
         )}
       </div>
-      {completed && q.singleAttempt && q.attempt ? (
-        <Link className="outline" to={"/result?attempt=" + encodeURIComponent(q.attempt.id)}>
-          View result
-        </Link>
-      ) : (
-        <ExamButton quiz={q} label={completed ? "Retake" : "View exam"} />
-      )}
+      <div className="exam-actions">
+        {completed && q.attempt?.reviewAvailable && (
+          <Link className="outline" to={"/result?attempt=" + encodeURIComponent(q.attempt.id)}>
+            View result
+          </Link>
+        )}
+        {completed && q.singleAttempt && q.attempt?.reviewAfter ? (
+          !q.attempt.reviewAvailable && <span className="quiet">Completed</span>
+        ) : (
+          <ExamButton quiz={q} label={completed ? "Retake" : "View exam"} />
+        )}
+      </div>
     </div>
   ));
 }

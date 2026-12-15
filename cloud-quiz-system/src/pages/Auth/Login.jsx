@@ -1,7 +1,7 @@
 import AuthLayout, { Field } from "../../components/CloudGuide";
 import { FiArrowRight, FiSettings, FiUsers, FiBookOpen } from "react-icons/fi";
 import { FcGoogle } from "react-icons/fc";
-import { createElement, useState, useContext } from "react";
+import { createElement, useState, useContext, useSyncExternalStore } from "react";
 import {
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -12,9 +12,21 @@ import { auth, googleProvider, db } from "../../firebase/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
+import { isRetiredAccount } from "./retiredAccounts";
+import {
+  readAdminShortcut,
+  observeAdminShortcut,
+  resolveLoginEmail,
+  updateAdminShortcut,
+} from "./adminShortcut";
 
 export default function Login() {
-  const [email, setEmail] = useState("");
+  const [loginId, setLoginId] = useState("");
+  const saved = useSyncExternalStore(observeAdminShortcut, readAdminShortcut);
+  const shortcut = loginId.trim().toLowerCase() === "admin";
+  const email = resolveLoginEmail(loginId, saved);
+  const retired = isRetiredAccount(email);
+  const blocked = retired || (shortcut && !email);
   const [password, setPassword] = useState("");
   const [demoLoading, setDemoLoading] = useState(null);
   const [showResendVerify, setShowResendVerify] = useState(false);
@@ -33,6 +45,7 @@ export default function Login() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (blocked) return;
     try {
       const userCred = await signInWithEmailAndPassword(auth, email, password);
 
@@ -96,6 +109,7 @@ export default function Login() {
   };
 
   const handleForgotPassword = async () => {
+    if (blocked) return;
     if (!email) {
       info("Enter your email first.", 3000);
       return;
@@ -109,6 +123,7 @@ export default function Login() {
   };
 
   const handleResendVerification = async () => {
+    if (blocked) return;
     if (!email || !password) {
       info("Enter your email and password first.", 3000);
       return;
@@ -154,7 +169,7 @@ export default function Login() {
                 <div className="cq-modal-icon">🤔</div>
                 <h3>Account Not Found</h3>
                 <p>
-                  No account for <strong>{email}</strong>. Want to create one?
+                  No account for <strong>{loginId}</strong>. Want to create one?
                 </p>
                 <button
                   className="cq-modal-btn-primary"
@@ -193,7 +208,7 @@ export default function Login() {
         </div>
       )}
 
-      {showResendVerify && (
+      {showResendVerify && !blocked && (
         <p className="cq-note">
           Email not verified. Check your inbox.{" "}
           <button onClick={handleResendVerification}>Resend email</button>
@@ -201,25 +216,60 @@ export default function Login() {
       )}
       <form onSubmit={handleLogin}>
         <Field
-          label="Email address"
-          type="email"
+          label={saved ? "Email address or admin ID" : "Email address"}
+          type={shortcut ? "text" : "email"}
           autoComplete="email"
-          placeholder="you@university.edu"
-          value={email}
-          onChange={setEmail}
+          placeholder={saved ? "Email address or admin" : "you@university.edu"}
+          value={loginId}
+          onChange={(value) => {
+            setLoginId(value);
+            setShowResendVerify(false);
+          }}
         />
+        {shortcut && !saved && (
+          <p className="cq-note" role="status">
+            Sign in with your email or Google first. Then choose Admin shortcut on your admin overview.
+          </p>
+        )}
+        {saved && (
+          <p className="cq-note">
+            This browser remembers the admin ID.{" "}
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  updateAdminShortcut(null);
+                  setLoginId("");
+                  setPassword("");
+                  setShowResendVerify(false);
+                } catch (err) {
+                  error(err.message);
+                }
+              }}
+            >
+              Forget shortcut
+            </button>
+          </p>
+        )}
+        {retired && (
+          <p className="cq-note" role="status">
+            This demo address is retired. Use your own email, continue with Google, or choose a demo
+            below.
+          </p>
+        )}
         <Field
           label="Password"
+          disabled={blocked}
           type="password"
           autoComplete="current-password"
           placeholder="Enter your password"
           value={password}
           onChange={setPassword}
         />
-        <button type="button" className="cq-forgot" onClick={handleForgotPassword}>
+        <button type="button" className="cq-forgot" disabled={blocked} onClick={handleForgotPassword}>
           Forgot password?
         </button>
-        <button className="cq-primary">
+        <button className="cq-primary" disabled={blocked}>
           Sign in <FiArrowRight />
         </button>
       </form>

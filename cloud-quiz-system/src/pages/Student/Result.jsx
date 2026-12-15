@@ -3,12 +3,22 @@ import { apiFetch } from "../../services/api";
 import { Link, useSearchParams } from "react-router-dom";
 import Workspace from "./Workspace";
 import AITutor from "../../components/AITutor";
+import { answerStatus, scoreOf, percent } from "../../utils/assessment";
+import { date } from "./workspaceTools";
 
 export default function Result() {
   const [params] = useSearchParams();
   const id = params.get("attempt");
+  const [revision, refresh] = useState(0);
+  return (
+    <AttemptResult key={JSON.stringify([id, revision])} id={id} retry={() => refresh((n) => n + 1)} />
+  );
+}
+
+function AttemptResult({ id, retry }) {
   const [state, set] = useState(null);
   const [issue, fail] = useState("");
+  const [filter, choose] = useState("All");
   useEffect(() => {
     if (!id) return;
     let live = true;
@@ -26,10 +36,10 @@ export default function Result() {
   if (id && state?.id !== id)
     return (
       <Workspace active="analytics" title="Results">
-        <p>{issue || "Loading your result…"}</p>
+        <p role={issue ? "alert" : "status"}>{issue || "Loading your result…"}</p>
         {issue && (
           <>
-            <button onClick={() => window.location.reload()}>Retry</button>
+            <button onClick={retry}>Retry</button>
             <Link to="/student?tab=analytics">Attempt history</Link>
           </>
         )}
@@ -41,17 +51,20 @@ export default function Result() {
         <Link to="/student?tab=analytics">See attempt history →</Link>
       </Workspace>
     );
-  const { questions = [], answers = {}, score, total, quizTitle } = state;
-  const percent = total ? Number(((score * 100) / total).toFixed(1)) : 0;
-  const passed = total > 0 && score * 2 >= total;
+  const { answers = {}, score, total, quizTitle } = state;
+  const questions = state.reviewPending ? [] : state.questions || [];
+  const rows = questions.map((q, i) => ({ q, i, status: answerStatus(q, answers) }));
+  const visible = filter === "All" ? rows : rows.filter((r) => r.status === filter);
+  const percentage = scoreOf(state);
+  const passed = percentage !== null && percentage >= 50;
   const grade =
-    percent >= 90
+    percentage >= 90
       ? "A+"
-      : percent >= 80
+      : percentage >= 80
         ? "A"
-        : percent >= 70
+        : percentage >= 70
           ? "B"
-          : percent >= 60
+          : percentage >= 60
             ? "C"
             : passed
               ? "D"
@@ -61,12 +74,12 @@ export default function Result() {
       <section className="next">
         <div>
           <small>{quizTitle}</small>
-          <h2>
-            {percent}% · Grade {grade}
-          </h2>
-          <p>
-            {score} of {total} correct · {passed ? "Passed" : "Below pass mark"}
-          </p>
+          <h2>{percentage === null ? "Ungraded" : percent(percentage) + " · Grade " + grade}</h2>
+          {percentage !== null && (
+            <p>
+              {score} of {total} correct · {passed ? "Passed" : "Below pass mark"}
+            </p>
+          )}
         </div>
         <Link className="solid" to="/student?tab=analytics">
           View progress →
@@ -75,26 +88,49 @@ export default function Result() {
       <section className="paper">
         <h2>Answer review</h2>
         {state.reviewPending ? (
-          <p>
-            Answers and explanations will be available on {new Date(state.reviewAfter).toLocaleString()}
-            . Reopen this result from your progress page then.
-          </p>
+          <div className="spread">
+            <p>Review opens {date(state.reviewAfter, { dateStyle: "medium", timeStyle: "short" })}.</p>
+            <button className="outline" onClick={retry}>
+              Check availability
+            </button>
+          </div>
         ) : (
           !questions.length && <p>No question review was recorded for this attempt.</p>
         )}
-        {questions.map((q, i) => {
+        {rows.length > 0 && (
+          <div className="switches" role="group" aria-label="Filter answers">
+            {["All", "Incorrect", "Skipped", "Correct"].map((label) => {
+              const count =
+                label === "All" ? rows.length : rows.filter((r) => r.status === label).length;
+              return (
+                <button
+                  key={label}
+                  disabled={!count}
+                  aria-pressed={label === filter}
+                  onClick={() => choose(label)}
+                >
+                  {label} ({count})
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {visible.map(({ q, i, status }) => {
           const selected = answers[q.id];
-          const correct = Number(selected) === Number(q.correctIndex);
           return (
-            <details key={q.id} open={!correct}>
+            <details key={q.id} open={status !== "Correct" || filter === "Correct"}>
               <summary>
                 {i + 1}. {q.questionText} ·{" "}
-                {selected === undefined ? "Skipped" : correct ? "Correct" : "Incorrect"}
+                <span
+                  className={status === "Incorrect" ? "low" : status === "Correct" ? "mark" : "quiet"}
+                >
+                  {status}
+                </span>
               </summary>
               {q.options.map((option, j) => (
                 <div key={j} className="line">
                   <span className="grow">{option}</span>
-                  {Number(selected) === j && <strong>Your answer</strong>}
+                  {status !== "Skipped" && Number(selected) === j && <strong>Your answer</strong>}
                   {Number(q.correctIndex) === j && <strong className="mark">Correct</strong>}
                 </div>
               ))}

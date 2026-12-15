@@ -16,7 +16,8 @@ export default function AITutor({ questions = [], answers = {} }) {
   const chatEndRef = useRef(null);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (chatHistory.length)
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [chatHistory]);
 
   const handleAsk = async (e) => {

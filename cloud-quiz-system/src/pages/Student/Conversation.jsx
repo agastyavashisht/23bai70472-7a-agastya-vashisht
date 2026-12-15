@@ -111,7 +111,11 @@ function Thread({ contact, group }) {
     const unsubscribe = onSnapshot(
       source,
       (snap) => {
-        let rows = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+        let rows = snap.docs.map((d) => {
+          const message = d.data();
+          const timestamp = message.timestamp?.toMillis?.() ?? message.timestamp;
+          return { ...message, id: d.id, timestamp: Number.isFinite(timestamp) ? timestamp : null };
+        });
         if (group)
           rows = rows.map((r) => ({
             ...r,
@@ -120,10 +124,7 @@ function Thread({ contact, group }) {
         else
           rows = rows
             .filter((r) => r.participants.includes(id))
-            .sort(
-              (a, b) =>
-                (a.timestamp?.toMillis?.() ?? Infinity) - (b.timestamp?.toMillis?.() ?? Infinity),
-            );
+            .sort((a, b) => (a.timestamp ?? Infinity) - (b.timestamp ?? Infinity));
         setIssue("");
         setMessages(rows);
       },
@@ -162,9 +163,11 @@ function Thread({ contact, group }) {
           <div key={m.id} className={(m.userId || m.senderId) === uid ? "mine" : "bubble"}>
             {group && <strong>{m.author}</strong>}
             <div>{m.text}</div>
-            <time>
-              {m.timestamp?.toDate?.()?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-            </time>
+            {m.timestamp !== null && (
+              <time>
+                {new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              </time>
+            )}
           </div>
         ))}
       </div>

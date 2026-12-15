@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState, useRef, useMemo } from "react";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import CountUp from "react-countup";
 import { useNavigate } from "react-router-dom";
 import "../../styles/student-home.css";
@@ -62,7 +62,7 @@ function ProgressRing({ percent, size = 120, stroke = 10, color = "#667eea", chi
     <div style={{ position: "relative", width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center" }}>
       <svg width={size} height={size} style={{ transform: "rotate(-90deg)", position: "absolute" }}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
-        <motion.circle
+        <Motion.circle
           cx={size / 2} cy={size / 2} r={r}
           fill="none" stroke={color} strokeWidth={stroke}
           strokeLinecap="round"
@@ -81,7 +81,7 @@ function ProgressRing({ percent, size = 120, stroke = 10, color = "#667eea", chi
 function StatCard({ icon, label, value, color, suffix = "", delay = 0, sub }) {
   const isNumber = typeof value === "number";
   return (
-    <motion.div
+    <Motion.div
       className="sh-stat-card"
       initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
@@ -96,7 +96,7 @@ function StatCard({ icon, label, value, color, suffix = "", delay = 0, sub }) {
       </div>
       <div className="sh-stat-label">{label}</div>
       {sub && <div className="sh-stat-sub">{sub}</div>}
-    </motion.div>
+    </Motion.div>
   );
 }
 
@@ -104,7 +104,7 @@ function StatCard({ icon, label, value, color, suffix = "", delay = 0, sub }) {
 function BadgeCard({ badge, unlocked, delay = 0 }) {
   const [showTooltip, setShowTooltip] = useState(false);
   return (
-    <motion.div
+    <Motion.div
       className={`sh-badge ${unlocked ? "sh-badge-unlocked" : "sh-badge-locked"}`}
       initial={{ opacity: 0, scale: 0.7 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -117,7 +117,7 @@ function BadgeCard({ badge, unlocked, delay = 0 }) {
       <div className="sh-badge-name">{badge.label}</div>
       <AnimatePresence>
         {showTooltip && (
-          <motion.div
+          <Motion.div
             className="sh-badge-tooltip"
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -125,23 +125,23 @@ function BadgeCard({ badge, unlocked, delay = 0 }) {
             transition={{ duration: 0.15 }}
           >
             {badge.desc}
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </Motion.div>
   );
 }
 
 /* ─── Floating particle ─── */
 function Particle({ x, y, emoji, delay }) {
   return (
-    <motion.div
+    <Motion.div
       style={{ position: "absolute", left: `${x}%`, top: `${y}%`, fontSize: "20px", pointerEvents: "none", userSelect: "none" }}
       animate={{ y: [0, -18, 0], opacity: [0.4, 0.8, 0.4] }}
       transition={{ duration: 3 + delay, repeat: Infinity, delay, ease: "easeInOut" }}
     >
       {emoji}
-    </motion.div>
+    </Motion.div>
   );
 }
 
@@ -150,20 +150,11 @@ function Particle({ x, y, emoji, delay }) {
 ══════════════════════════════════════════════════════════ */
 export default function StudentHome({ stats, myAttempts, quizzes, subjects, pendingQuizzes, currentUser, setActiveTab }) {
   const navigate = useNavigate();
-  const [quote, setQuote] = useState(null);
-  const [streak, setStreak] = useState(0);
+  const [quote] = useState(() => QUOTES[Math.floor(Date.now() / 86400000) % QUOTES.length]);
   const [newBadge, setNewBadge] = useState(null);
   const prevBadgesRef = useRef([]);
 
-  /* Pick today's quote deterministically */
-  useEffect(() => {
-    const dayIndex = Math.floor(Date.now() / 86400000) % QUOTES.length;
-    setQuote(QUOTES[dayIndex]);
-  }, []);
-
-  /* Calculate streak from attempts */
-  useEffect(() => {
-    if (!myAttempts.length) return;
+  const streak = useMemo(() => {
     const days = new Set(myAttempts.map(a => new Date(a.submittedAt).toDateString()));
     let s = 0;
     const today = new Date();
@@ -173,22 +164,27 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
       if (days.has(d.toDateString())) s++;
       else if (i > 0) break;
     }
-    setStreak(s);
+    return s;
   }, [myAttempts]);
 
   /* Check for newly unlocked badges */
   const enrichedStats = stats ? { ...stats, streak } : { totalQuizzes: 0, avgScore: 0, bestScore: 0, passedQuizzes: 0, passRate: 0, streak };
-  const unlockedBadges = BADGE_DEFS.filter(b => b.check(enrichedStats));
+  const unlockedBadges = useMemo(() => BADGE_DEFS.filter(b => b.check({ ...stats, streak })), [stats, streak]);
 
   useEffect(() => {
     const prev = prevBadgesRef.current;
     const newlyUnlocked = unlockedBadges.filter(b => !prev.find(p => p.id === b.id));
     if (newlyUnlocked.length && prev.length > 0) {
       setNewBadge(newlyUnlocked[0]);
-      setTimeout(() => setNewBadge(null), 4000);
     }
     prevBadgesRef.current = unlockedBadges;
-  }, [unlockedBadges.length]);
+  }, [unlockedBadges]);
+
+  useEffect(() => {
+    if (!newBadge) return;
+    const timer = setTimeout(() => setNewBadge(null), 4000);
+    return () => clearTimeout(timer);
+  }, [newBadge]);
 
   const level = getLevel(enrichedStats.totalQuizzes);
   const levelProgress = getLevelProgress(enrichedStats.totalQuizzes);
@@ -208,7 +204,7 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
       {/* ── New badge popup ── */}
       <AnimatePresence>
         {newBadge && (
-          <motion.div
+          <Motion.div
             className="sh-badge-popup"
             initial={{ opacity: 0, y: -60, scale: 0.8 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -220,14 +216,14 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
               <div style={{ fontWeight: "800", fontSize: "14px" }}>Badge Unlocked!</div>
               <div style={{ fontSize: "12px", opacity: 0.85 }}>{newBadge.label}</div>
             </div>
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
 
       {/* ══════════════════════════════════════
           HERO BANNER
       ══════════════════════════════════════ */}
-      <motion.div
+      <Motion.div
         className="sh-hero"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -238,7 +234,7 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
 
         <div className="sh-hero-left">
           {/* Level badge */}
-          <motion.div
+          <Motion.div
             className="sh-level-badge"
             style={{ background: level.gradient }}
             initial={{ scale: 0 }}
@@ -247,69 +243,69 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
           >
             <span>{level.icon}</span>
             <span>{level.name}</span>
-          </motion.div>
+          </Motion.div>
 
-          <motion.h2
+          <Motion.h2
             className="sh-hero-title"
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.15 }}
           >
             Welcome back! 👋
-          </motion.h2>
-          <motion.p
+          </Motion.h2>
+          <Motion.p
             className="sh-hero-email"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.25 }}
           >
             {currentUser?.email}
-          </motion.p>
+          </Motion.p>
 
           {/* Streak */}
-          <motion.div
+          <Motion.div
             className="sh-streak"
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.35, type: "spring" }}
           >
-            <motion.span
+            <Motion.span
               animate={{ scale: [1, 1.2, 1] }}
               transition={{ duration: 1.5, repeat: Infinity }}
-            >🔥</motion.span>
+            >🔥</Motion.span>
             <span><strong>{streak}</strong> day streak</span>
-          </motion.div>
+          </Motion.div>
 
           {/* CTA buttons */}
-          <motion.div
+          <Motion.div
             className="sh-hero-btns"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
           >
             {pendingQuizzes.length > 0 && (
-              <motion.button
+              <Motion.button
                 className="sh-btn-primary"
                 onClick={() => setActiveTab("tests")}
                 whileHover={{ scale: 1.04 }}
                 whileTap={{ scale: 0.97 }}
               >
                 📝 {pendingQuizzes.length} Test{pendingQuizzes.length > 1 ? "s" : ""} Waiting
-              </motion.button>
+              </Motion.button>
             )}
-            <motion.button
+            <Motion.button
               className="sh-btn-ghost"
               onClick={() => setActiveTab("subjects")}
               whileHover={{ scale: 1.04 }}
               whileTap={{ scale: 0.97 }}
             >
               📚 My Subjects
-            </motion.button>
-          </motion.div>
+            </Motion.button>
+          </Motion.div>
         </div>
 
         {/* Level ring */}
-        <motion.div
+        <Motion.div
           className="sh-hero-ring"
           initial={{ opacity: 0, scale: 0.5 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -324,14 +320,14 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
               </div>
             </div>
           </ProgressRing>
-        </motion.div>
-      </motion.div>
+        </Motion.div>
+      </Motion.div>
 
       {/* ══════════════════════════════════════
           DAILY QUOTE
       ══════════════════════════════════════ */}
       {quote && (
-        <motion.div
+        <Motion.div
           className="sh-quote"
           initial={{ opacity: 0, x: -30 }}
           animate={{ opacity: 1, x: 0 }}
@@ -340,7 +336,7 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
           <div className="sh-quote-mark">"</div>
           <div className="sh-quote-text">{quote.text}</div>
           <div className="sh-quote-author">— {quote.author}</div>
-        </motion.div>
+        </Motion.div>
       )}
 
       {/* ══════════════════════════════════════
@@ -358,7 +354,7 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
       {/* ══════════════════════════════════════
           BADGES
       ══════════════════════════════════════ */}
-      <motion.div
+      <Motion.div
         className="sh-section"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -378,25 +374,25 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
             />
           ))}
         </div>
-      </motion.div>
+      </Motion.div>
 
       {/* ══════════════════════════════════════
           PENDING TESTS ALERT
       ══════════════════════════════════════ */}
       <AnimatePresence>
         {pendingQuizzes.length > 0 && (
-          <motion.div
+          <Motion.div
             className="sh-pending-alert"
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.7 }}
           >
             <div className="sh-pending-left">
-              <motion.div
+              <Motion.div
                 animate={{ rotate: [0, -10, 10, -10, 0] }}
                 transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 3 }}
                 style={{ fontSize: "28px" }}
-              >🔔</motion.div>
+              >🔔</Motion.div>
               <div>
                 <div className="sh-pending-title">{pendingQuizzes.length} test{pendingQuizzes.length > 1 ? "s" : ""} waiting for you</div>
                 <div className="sh-pending-sub">
@@ -405,15 +401,15 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
                 </div>
               </div>
             </div>
-            <motion.button
+            <Motion.button
               className="sh-btn-danger"
               onClick={() => setActiveTab("tests")}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.96 }}
             >
               Start Now →
-            </motion.button>
-          </motion.div>
+            </Motion.button>
+          </Motion.div>
         )}
       </AnimatePresence>
 
@@ -421,7 +417,7 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
           SUBJECTS QUICK ACCESS
       ══════════════════════════════════════ */}
       {subjects.length > 0 && (
-        <motion.div
+        <Motion.div
           className="sh-section"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -440,7 +436,7 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
                 "linear-gradient(135deg,#ef4444,#dc2626)",
               ];
               return (
-                <motion.div
+                <Motion.div
                   key={s.id}
                   className="sh-subject-card"
                   style={{ background: GRADS[i % GRADS.length] }}
@@ -453,18 +449,18 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
                   <div className="sh-subject-icon">📖</div>
                   <div className="sh-subject-name">{s.name}</div>
                   {s.description && <div className="sh-subject-desc">{s.description}</div>}
-                </motion.div>
+                </Motion.div>
               );
             })}
           </div>
-        </motion.div>
+        </Motion.div>
       )}
 
       {/* ══════════════════════════════════════
           RECENT ACTIVITY
       ══════════════════════════════════════ */}
       {myAttempts.length > 0 && (
-        <motion.div
+        <Motion.div
           className="sh-section"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -483,7 +479,7 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
                 const quiz = quizzes.find(q => q.id === attempt.quizId);
                 const passed = pct >= 50;
                 return (
-                  <motion.div
+                  <Motion.div
                     key={attempt.id}
                     className="sh-activity-row"
                     initial={{ opacity: 0, x: -16 }}
@@ -500,45 +496,45 @@ export default function StudentHome({ stats, myAttempts, quizzes, subjects, pend
                       {attempt.score}/{attempt.total}
                       <span className="sh-activity-pct"> ({pct}%)</span>
                     </div>
-                  </motion.div>
+                  </Motion.div>
                 );
               })}
           </div>
-        </motion.div>
+        </Motion.div>
       )}
 
       {/* ══════════════════════════════════════
           EMPTY STATE
       ══════════════════════════════════════ */}
       {myAttempts.length === 0 && (
-        <motion.div
+        <Motion.div
           className="sh-empty"
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.7, type: "spring" }}
         >
-          <motion.div
+          <Motion.div
             animate={{ y: [0, -12, 0] }}
             transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
             style={{ fontSize: "64px", marginBottom: "16px" }}
-          >🚀</motion.div>
+          >🚀</Motion.div>
           <h3 className="sh-empty-title">Ready to launch?</h3>
           <p className="sh-empty-sub">Take your first quiz and start earning badges!</p>
           <div className="sh-empty-btns">
-            <motion.button
+            <Motion.button
               className="sh-btn-primary"
               onClick={() => setActiveTab("tests")}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.96 }}
-            >📝 Take a Test</motion.button>
-            <motion.button
+            >📝 Take a Test</Motion.button>
+            <Motion.button
               className="sh-btn-secondary"
               onClick={() => setActiveTab("subjects")}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.96 }}
-            >📚 Browse Subjects</motion.button>
+            >📚 Browse Subjects</Motion.button>
           </div>
-        </motion.div>
+        </Motion.div>
       )}
     </div>
   );

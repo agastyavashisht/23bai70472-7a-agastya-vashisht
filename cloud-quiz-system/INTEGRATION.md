@@ -1,10 +1,14 @@
 # CloudQuiz integration update
 
-This archive contains changed and new files relative to cloud-quiz-system at 2e44df998e4e77c8f035e5bce6522717d51ad7df. Apply it inside that folder in a clean branch, keeping existing package files, assets, Firebase settings and hosting configuration. No dependency additions are required.
+The main application uses Firebase and the exam API. The Vite build also produces a standalone practice workspace at `dist/demo/index.html`.
 
 ## Try the integrated demo
 
-Open CloudQuiz-Integrated-Demo.html in a browser or choose a demo from the updated sign-in page. Use the links at the top to switch roles within a single tab. Reloading resets all changes. Use fictional inputs only. Firebase, email delivery, uploads, camera monitoring and live AI are disabled. The generator uses a sample question bank.
+Choose a demo from the sign-in page or open `/demo/index.html`. Use the links at the top to switch roles within a single tab. Reloading resets all changes. Use fictional inputs only. Firebase, email delivery, uploads and live AI are disabled. The generator uses a sample question bank.
+
+In Student, choose **Review & start** and **Start exam**. Choose **Turn on camera** for an optional, mirrored preview. The browser may ask for permission. Practice uses video only, with no recording, uploads, face analysis or grading based on camera use. You can continue if access is denied. Turn it off at any time. Hiding the tab, leaving the exam, or submitting stops the preview. If your browser blocks camera access for local files, use the demo on localhost or HTTPS.
+
+Switch roles and return to Student to resume a practice exam. Answers save in memory and the original timer keeps running. When time runs out the demo grades saved answers even if you are viewing another role. Keep the tab open. Use **Teacher** to review results.
 
 1. In Teacher, choose Create quiz. Enter a title and topic. Choose Practice for retakes or Exam for a single submission with a required deadline.
 2. Create the draft. Add a question, select the correct answer and save. Publish the quiz. Drafts stay out of student lists.

@@ -13,7 +13,7 @@ import { Link } from "react-router-dom";
 import Workspace from "../Student/Workspace";
 import "../../styles/teacher.css";
 
-export const menu = {
+const menu = {
   home: ["Overview", FiGrid],
   quizzes: ["My quizzes", FiFileText],
   subjects: ["Subjects", FiFolder],
@@ -75,7 +75,8 @@ export function Switches({ items, value, onChange }) {
     </div>
   );
 }
-export function Field({ label, value, change, as: Tag = "input", ...props }) {
+export function Field({ label, value, change, as = "input", ...props }) {
+  const Tag = as;
   return (
     <label className="field">
       {label}

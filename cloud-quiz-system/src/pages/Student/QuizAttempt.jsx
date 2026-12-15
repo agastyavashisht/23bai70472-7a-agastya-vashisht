@@ -11,6 +11,10 @@ import {
 } from "../../utils/aiMonitoring";
 import { FiClock, FiBookmark } from "react-icons/fi";
 import { date, useStudentTheme } from "./workspaceTools";
+import PracticeCamera from "./PracticeCamera";
+import { openPreview } from "../../utils/practiceCamera";
+
+const practice = import.meta.env.MODE === "demo";
 
 export default function QuizAttempt() {
   const { quizId } = useParams();
@@ -33,7 +37,9 @@ function Attempt({ quizId }) {
 
   const [activityCount, setActivityCount] = useState(0);
   const previousAnalysis = useRef({});
-  const [cameraError, setCameraError] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [cameraAttempt, reconnect] = useState(0);
+  const [modelFailed, setModelFailed] = useState(false);
 
   // Report and comment states
   const [reportedQuestions, setReportedQuestions] = useState({});
@@ -43,7 +49,7 @@ function Attempt({ quizId }) {
   const [aiMonitoringActive, setAiMonitoringActive] = useState(false);
   const [aiDetections, setAiDetections] = useState([]);
   const [monitoringState, setMonitoringState] = useState({});
-  const monitoringIntervalRef = useRef(null);
+  const headingRef = useRef(null);
   const [videoReady, setVideoReady] = useState(false);
   const lastAlertTimeRef = useRef(0);
   const alertCooldown = 10000; // 10 seconds cooldown between alerts
@@ -71,7 +77,7 @@ function Attempt({ quizId }) {
       if (!active.current) return;
       active.current = false;
       clearTimeout(saveTimer.current);
-      sessionStorage.removeItem(sessionKey);
+      if (!practice) sessionStorage.removeItem(sessionKey);
       navigate("/result?attempt=" + encodeURIComponent(id), { replace: true });
     },
     [navigate, sessionKey],
@@ -81,13 +87,17 @@ function Attempt({ quizId }) {
     active.current = true;
     async function load() {
       try {
-        const data = await examRequest(quizId, "start", { id: sessionStorage.getItem(sessionKey) });
+        const data = await examRequest(
+          quizId,
+          "start",
+          practice ? {} : { id: sessionStorage.getItem(sessionKey) },
+        );
         if (!live) return;
         if (data.resultId) {
           result(data.resultId);
           return;
         }
-        sessionStorage.setItem(sessionKey, data.id);
+        if (!practice) sessionStorage.setItem(sessionKey, data.id);
         revision.current = data.revision;
         const p = data.progress;
         setAnswers(p.answers || {});
@@ -105,7 +115,7 @@ function Attempt({ quizId }) {
       } catch (e) {
         if (live) {
           setIssue(e.message);
-          if (e.status === 409) sessionStorage.removeItem(sessionKey);
+          if (!practice && e.status === 409) sessionStorage.removeItem(sessionKey);
         }
       } finally {
         if (live) setLoading(false);
@@ -185,7 +195,9 @@ function Attempt({ quizId }) {
         }
       }
     }
-    saveTimer.current = setTimeout(save, 220);
+    // The practice store is in memory. Save before a quick role switch can discard the answer.
+    if (practice) save();
+    else saveTimer.current = setTimeout(save, 220);
     return () => clearTimeout(saveTimer.current);
   }, [
     quizInfo,
@@ -234,140 +246,85 @@ function Attempt({ quizId }) {
     } catch (e) {
       if (!active.current) return;
       submittingRef.current = false;
+      if (e.status === 413) {
+        setVideoReady(false);
+        setAiMonitoringActive(false);
+        setMonitoringState({});
+        setModelFailed(false);
+        setCameraError("");
+      }
       setSubmitting(false);
       setSubmitFailed(e.status !== 413);
       error(e.message);
     }
   }
-  /* ================= CAMERA ================= */
+  // A single video element stays mounted across questions and the review screen.
+  const locked = submitFailed || submitting || timeLeft <= 0 || activityCount >= 10;
+  const showReview = review && !locked;
   useEffect(() => {
-    // Don't start camera until quiz is loaded
-    if (!quizInfo || loading || import.meta.env.MODE === "demo") {
-      return;
+    if (!quizInfo) return;
+    headingRef.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [quizInfo, index, showReview]);
+
+  useEffect(() => {
+    if (practice || !quizInfo || loading || locked || !videoRef.current) return;
+    const video = videoRef.current;
+    let cancelled = false;
+    let interval;
+    let detecting = false;
+
+    function stopMonitoring() {
+      cancelled = true;
+      clearInterval(interval);
     }
-
-    let stream;
-    let mounted = true;
-
-    const startCamera = async () => {
-      // Wait a bit for the component to fully render
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      if (!mounted) return;
-
+    async function ready() {
+      setVideoReady(true);
+      let model;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            facingMode: "user",
-          },
-          audio: false,
-        });
-
-        if (!mounted) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        // Check if video ref is available
-        if (!videoRef.current) {
-          console.error("Video ref is null - waiting for render");
-          // Wait a bit more and try again
-          await new Promise((resolve) => setTimeout(resolve, 200));
-        }
-
-        if (videoRef.current && mounted) {
-          videoRef.current.srcObject = stream;
-
-          // Set attributes
-          videoRef.current.muted = true;
-          videoRef.current.playsInline = true;
-
-          // Wait for video to be ready
-          videoRef.current.onloadedmetadata = async () => {
-            if (!mounted) return;
-
-            try {
-              await videoRef.current.play();
-
-              setVideoReady(true);
-
-              // Load AI model and start monitoring
-              await initializeAIMonitoring();
-            } catch (playError) {
-              console.error("Error playing video:", playError);
-            }
-          };
-
-          // Also try to play immediately
-          try {
-            await videoRef.current.play();
-
-            setVideoReady(true);
-          } catch {
-            /* The metadata callback retries playback. */
-          }
-        } else {
-          console.error("Video ref is still null after waiting");
-          setCameraError(true);
-        }
-      } catch (err) {
-        console.error("Camera error:", err);
-        console.error("Error name:", err.name);
-        console.error("Error message:", err.message);
-        setCameraError(true);
-
-        // Show user-friendly error message
-        if (err.name === "NotAllowedError") {
-          error("Camera access denied. Please allow camera access to take the quiz.", 5000);
-        } else if (err.name === "NotFoundError") {
-          error("No camera found. Please connect a camera to take the quiz.", 5000);
-        } else {
-          error("Camera error: " + err.message, 5000);
-        }
+        model = await loadFaceDetectionModel();
+      } catch {
+        // The preview can keep running even if the model could not load.
       }
-    };
-
-    startCamera();
-
-    return () => {
-      mounted = false;
-
-      if (stream) {
-        stream.getTracks().forEach((track) => {
-          track.stop();
-        });
+      if (cancelled || !active.current) return;
+      if (!model) {
+        setModelFailed(true);
+        return;
       }
-      // Stop AI monitoring
-      if (monitoringIntervalRef.current) {
-        clearInterval(monitoringIntervalRef.current);
-      }
-    };
-  }, [quizInfo, loading, error]); // Add dependencies
-
-  /* ================= AI MONITORING ================= */
-  const initializeAIMonitoring = useEffectEvent(async () => {
-    try {
-      await loadFaceDetectionModel();
-      if (!active.current) return;
       setAiMonitoringActive(true);
-
-      // Start periodic face detection every 5 seconds
-      monitoringIntervalRef.current = setInterval(async () => {
-        if (videoRef.current && videoRef.current.readyState === 4) {
-          await performFaceDetection();
+      interval = setInterval(async () => {
+        if (detecting || video.readyState < 2 || video.paused) return;
+        detecting = true;
+        try {
+          await performFaceDetection(video, () => cancelled);
+        } finally {
+          detecting = false;
         }
       }, 5000);
-    } catch (error) {
-      console.error("Error initializing AI monitoring:", error);
-      setAiMonitoringActive(false);
     }
-  });
+    const release = openPreview(video, ready, (reason) => {
+      stopMonitoring();
+      setVideoReady(false);
+      setAiMonitoringActive(false);
+      setMonitoringState({});
+      setCameraError(reason);
+    });
+    return () => {
+      stopMonitoring();
+      release();
+    };
+  }, [quizInfo, loading, locked, cameraAttempt]);
 
-  const performFaceDetection = async () => {
+  function retryCamera() {
+    setCameraError("");
+    setModelFailed(false);
+    reconnect((n) => n + 1);
+  }
+
+  const performFaceDetection = useEffectEvent(async (video, cancelled) => {
     try {
-      const faces = await detectFaces(videoRef.current);
-      if (!active.current || submittingRef.current) return;
+      const faces = await detectFaces(video);
+      if (cancelled() || !active.current || submittingRef.current) return;
       const analysis = analyzeSuspiciousActivity(faces, previousAnalysis.current);
       previousAnalysis.current = analysis;
 
@@ -399,11 +356,11 @@ function Attempt({ quizId }) {
     } catch (error) {
       console.error("Error during face detection:", error);
     }
-  };
+  });
 
   /* ================= TAB + COPY DETECTION ================= */
   useEffect(() => {
-    if (!quizInfo || import.meta.env.MODE === "demo") return;
+    if (!quizInfo || practice) return;
     let lastLeave = 0;
     function handleBlur() {
       const now = Date.now();
@@ -453,28 +410,79 @@ function Attempt({ quizId }) {
     );
   const q = questions[index];
   const remaining = questions.filter((item) => answers[item.id] === undefined).length;
-  const locked = submitFailed || submitting || timeLeft <= 0 || activityCount >= 10;
   function go(next) {
+    if (next === index && !review) window.scrollTo(0, 0);
     setIndex(next);
     setReview(false);
-    window.scrollTo(0, 0);
   }
   return (
     <div className={dark ? "student night exam" : "student exam"}>
       <header className="examtop">
-        <div>
-          <strong>{quizInfo.title}</strong>
-          {quizInfo.title !== quizInfo.topic && <p>{quizInfo.topic}</p>}
+        <div className="exam-strip">
+          <div className="exam-title">
+            <strong title={quizInfo.title}>{quizInfo.title}</strong>
+            {quizInfo.title !== quizInfo.topic && <p>{quizInfo.topic}</p>}
+          </div>
+          {!locked &&
+            (practice ? (
+              <PracticeCamera />
+            ) : (
+              <section className="camera-dock" aria-label="Exam camera">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  hidden={!!cameraError}
+                  aria-label="Your camera preview"
+                />
+                {cameraError ? (
+                  <button type="button" className="outline" onClick={retryCamera}>
+                    Retry camera
+                  </button>
+                ) : (
+                  <div className="camera-info">
+                    <strong role="status">{videoReady ? "Camera on" : "Starting camera…"}</strong>
+                    <p>
+                      {aiMonitoringActive
+                        ? "AI monitoring active"
+                        : modelFailed
+                          ? "AI monitoring unavailable"
+                          : "AI monitoring pending"}
+                      {aiMonitoringActive &&
+                        monitoringState.faceCount !== undefined &&
+                        " · Faces: " + monitoringState.faceCount}
+                    </p>
+                  </div>
+                )}
+              </section>
+            ))}
+          <span className={"row exam-time" + (timeLeft <= 60 ? " urgent" : "")} role="timer">
+            <FiClock /> {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")} left
+          </span>
+          <button
+            className="solid exam-review-toggle"
+            aria-label={showReview ? "Keep working" : "Review & submit"}
+            disabled={locked}
+            onClick={() => setReview(!showReview)}
+          >
+            {showReview ? (
+              "Keep working"
+            ) : (
+              <>
+                Review<span> &amp; submit</span>
+              </>
+            )}
+          </button>
         </div>
-        <span className="row">
-          <FiClock /> {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")} left
-        </span>
-        <button className="solid" disabled={locked} onClick={() => setReview(true)}>
-          Review & submit
-        </button>
       </header>
       <main className="examarea">
         <div>
+          {cameraError && !locked && (
+            <p role="alert" className="warn">
+              {cameraError}
+            </p>
+          )}
           {activityCount > 0 && (
             <p className="warn" role="alert">
               Activity alerts: {activityCount}. {activityCount >= 5 && "Attempt flagged. "}The exam
@@ -489,85 +497,121 @@ function Attempt({ quizId }) {
             </div>
           )}
           {submitting && <p role="status">Submitting your answers…</p>}
-          <fieldset key={q.id} disabled={locked} className="paper">
-            <div className="spread">
-              <small>
-                Question {index + 1} of {questions.length} · {q.difficulty || "Multiple choice"}
-              </small>
-              <button
-                aria-pressed={!!marked[q.id]}
-                onClick={() => setMarked({ ...marked, [q.id]: !marked[q.id] })}
-              >
-                <FiBookmark />
-                {marked[q.id] ? "Marked" : "Mark for review"}
-              </button>
-            </div>
-            <h2 className="question">{q.questionText}</h2>
-            {q.options.map((opt, i) => (
-              <label className="choice" key={i}>
-                <input
-                  type="radio"
-                  name={q.id}
-                  checked={answers[q.id] === i}
-                  onChange={() => setAnswers({ ...answers, [q.id]: i })}
-                />
-                {opt}
-              </label>
-            ))}
-            <div className="spread">
-              <label>
-                Confidence{" "}
-                <select
-                  value={confidence[q.id] || ""}
-                  onChange={(e) => setConfidence({ ...confidence, [q.id]: e.target.value })}
+          {showReview ? (
+            <section
+              className="paper submit-review"
+              aria-labelledby="review-heading"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setReview(false);
+              }}
+            >
+              <h2 id="review-heading" ref={headingRef} tabIndex={-1}>
+                Submit your exam?
+              </h2>
+              <p>
+                {questions.length - remaining} of {questions.length} answered. You can’t change answers
+                after submission.
+              </p>
+              {questions.map((item, i) =>
+                answers[item.id] === undefined || marked[item.id] ? (
+                  <button className="person" key={item.id} onClick={() => go(i)}>
+                    Question {i + 1} ·{" "}
+                    {answers[item.id] === undefined ? "Unanswered" : "Marked for review"}
+                  </button>
+                ) : null,
+              )}
+              <div className="spread">
+                <button onClick={() => setReview(false)}>Back to questions</button>
+                <button className="solid" onClick={handleSubmit}>
+                  Submit exam
+                </button>
+              </div>
+            </section>
+          ) : (
+            <fieldset key={q.id} disabled={locked} className="paper">
+              <div className="spread">
+                <small>
+                  Question {index + 1} of {questions.length} · {q.difficulty || "Multiple choice"}
+                </small>
+                <button
+                  aria-pressed={!!marked[q.id]}
+                  onClick={() => setMarked({ ...marked, [q.id]: !marked[q.id] })}
                 >
-                  <option value="">Optional</option>
-                  <option>Sure</option>
-                  <option>Guess</option>
+                  <FiBookmark />
+                  {marked[q.id] ? "Marked" : "Mark for review"}
+                </button>
+              </div>
+              <h2 ref={headingRef} tabIndex={-1} className="question">
+                {q.questionText}
+              </h2>
+              {q.options.map((opt, i) => (
+                <label className="choice" key={i}>
+                  <input
+                    type="radio"
+                    name={q.id}
+                    checked={answers[q.id] === i}
+                    onChange={() => setAnswers({ ...answers, [q.id]: i })}
+                  />
+                  {opt}
+                </label>
+              ))}
+              <div className="spread">
+                <label>
+                  Confidence{" "}
+                  <select
+                    value={confidence[q.id] || ""}
+                    onChange={(e) => setConfidence({ ...confidence, [q.id]: e.target.value })}
+                  >
+                    <option value="">Optional</option>
+                    <option>Sure</option>
+                    <option>Guess</option>
+                  </select>
+                </label>
+                <button
+                  disabled={answers[q.id] === undefined}
+                  onClick={() => setAnswers({ ...answers, [q.id]: undefined })}
+                >
+                  Clear answer
+                </button>
+              </div>
+              <details>
+                <summary>Report a problem or leave a comment</summary>
+                <select
+                  aria-label="Issue"
+                  value={reportedQuestions[q.id] || ""}
+                  onChange={(e) =>
+                    setReportedQuestions({ ...reportedQuestions, [q.id]: e.target.value })
+                  }
+                >
+                  <option value="">No issue</option>
+                  <option>Incorrect question</option>
+                  <option value="Wrong answer marked">Wrong answer marked as correct</option>
+                  <option>Unclear wording</option>
+                  <option value="Multiple correct answers">Multiple correct answers possible</option>
+                  <option>Typo or grammar error</option>
+                  <option value="Other">Other issue</option>
                 </select>
-              </label>
-              <button
-                disabled={answers[q.id] === undefined}
-                onClick={() => setAnswers({ ...answers, [q.id]: undefined })}
-              >
-                Clear answer
-              </button>
-            </div>
-            <details>
-              <summary>Report a problem or leave a comment</summary>
-              <select
-                aria-label="Issue"
-                value={reportedQuestions[q.id] || ""}
-                onChange={(e) => setReportedQuestions({ ...reportedQuestions, [q.id]: e.target.value })}
-              >
-                <option value="">No issue</option>
-                <option>Incorrect question</option>
-                <option value="Wrong answer marked">Wrong answer marked as correct</option>
-                <option>Unclear wording</option>
-                <option value="Multiple correct answers">Multiple correct answers possible</option>
-                <option>Typo or grammar error</option>
-                <option value="Other">Other issue</option>
-              </select>
-              <textarea
-                aria-label="Comment"
-                placeholder="Optional comment"
-                maxLength={1000}
-                value={questionComments[q.id] || ""}
-                onChange={(e) => setQuestionComments({ ...questionComments, [q.id]: e.target.value })}
-              />
-            </details>
-            <div className="spread">
-              <button disabled={!index} onClick={() => go(index - 1)}>
-                ← Previous
-              </button>
-              <button
-                className="solid"
-                onClick={() => (index + 1 === questions.length ? setReview(true) : go(index + 1))}
-              >
-                {index + 1 === questions.length ? "Review answers" : "Next question →"}
-              </button>
-            </div>
-          </fieldset>
+                <textarea
+                  aria-label="Comment"
+                  placeholder="Optional comment"
+                  maxLength={1000}
+                  value={questionComments[q.id] || ""}
+                  onChange={(e) => setQuestionComments({ ...questionComments, [q.id]: e.target.value })}
+                />
+              </details>
+              <div className="spread">
+                <button disabled={!index} onClick={() => go(index - 1)}>
+                  ← Previous
+                </button>
+                <button
+                  className="solid"
+                  onClick={() => (index + 1 === questions.length ? setReview(true) : go(index + 1))}
+                >
+                  {index + 1 === questions.length ? "Review answers" : "Next question →"}
+                </button>
+              </div>
+            </fieldset>
+          )}
         </div>
         <section className="paper navigator">
           <h2>Questions</h2>
@@ -597,55 +641,8 @@ function Attempt({ quizId }) {
           {quizInfo.deadline && (
             <p>Due {date(quizInfo.deadline, { dateStyle: "medium", timeStyle: "short" })}</p>
           )}
-          {import.meta.env.MODE === "demo" ? (
-            <p>Practice demo · Camera off</p>
-          ) : (
-            <>
-              <h3>Camera monitoring</h3>
-              <video ref={videoRef} autoPlay muted playsInline />
-              <p>
-                {cameraError
-                  ? "Camera unavailable. Check permissions."
-                  : videoReady
-                    ? "Camera on"
-                    : "Starting camera…"}
-              </p>
-              <p>
-                {aiMonitoringActive ? "AI monitoring active" : "AI monitoring pending"}
-                {monitoringState.faceCount !== undefined && " · Faces: " + monitoringState.faceCount}
-              </p>
-            </>
-          )}
         </section>
       </main>
-      {review && !locked && (
-        <dialog
-          className="review"
-          ref={(node) => {
-            if (node && !node.open) node.showModal();
-          }}
-          onCancel={() => setReview(false)}
-        >
-          <h2>Submit your exam?</h2>
-          <p>
-            {questions.length - remaining} of {questions.length} answered. You can’t change answers
-            after submission.
-          </p>
-          {questions.map((item, i) =>
-            answers[item.id] === undefined || marked[item.id] ? (
-              <button className="person" key={item.id} onClick={() => go(i)}>
-                Question {i + 1} · {answers[item.id] === undefined ? "Unanswered" : "Marked for review"}
-              </button>
-            ) : null,
-          )}
-          <div className="spread">
-            <button onClick={() => setReview(false)}>Keep working</button>
-            <button className="solid" onClick={handleSubmit}>
-              Submit exam
-            </button>
-          </div>
-        </dialog>
-      )}
     </div>
   );
 }

@@ -47,19 +47,30 @@ export default function SubjectManager() {
   // Edit unit
   const [editingUnit, setEditingUnit] = useState(null);
 
-  useEffect(() => {
-    loadSubjects();
-  }, []);
-
-  const loadSubjects = async () => {
+  const [revision, reload] = useState(0);
+  const [failed, setFailed] = useState(false);
+  function loadSubjects() {
     setLoading(true);
-    const data = await getTeacherSubjects(currentUser.uid).catch((e) => {
-      error(e.message);
-      return [];
-    });
-    setSubjects(data);
-    setLoading(false);
-  };
+    reload((n) => n + 1);
+  }
+  useEffect(() => {
+    let live = true;
+    getTeacherSubjects(currentUser.uid)
+      .then((list) => {
+        if (!live) return;
+        setSubjects(list);
+        setFailed(false);
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      })
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [currentUser.uid, revision]);
 
   const request = useRef(0);
   const loadUnits = async (subjectId) => {
@@ -191,7 +202,13 @@ export default function SubjectManager() {
     });
   };
 
-  if (loading) return <p>Loading subjects…</p>;
+  if (loading) return <p role="status">Loading subjects…</p>;
+  if (failed)
+    return (
+      <p role="alert">
+        Couldn’t load subjects. <button onClick={loadSubjects}>Try again</button>
+      </p>
+    );
   if (showCreateSubject)
     return (
       <form onSubmit={handleCreateSubject} className="columns">

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   FiGrid,
@@ -11,11 +11,14 @@ import {
   FiArrowRight,
   FiRefreshCw,
   FiCheck,
+  FiKey,
   FiArrowUpRight,
 } from "react-icons/fi";
 import { collection, getDocs, onSnapshot, query, orderBy } from "firebase/firestore";
 import { db } from "../../firebase/firebase";
 import { ToastContext } from "../../context/ToastContext";
+import { AuthContext } from "../../context/AuthContext";
+import { readAdminShortcut, observeAdminShortcut, updateAdminShortcut } from "../Auth/adminShortcut";
 import { Mascot } from "../../components/CloudGuide";
 import Workspace from "../Student/Workspace";
 import { at, date } from "../Student/workspaceTools";
@@ -64,6 +67,31 @@ function summarize([users, quizzes, attempts]) {
     updated: Date.now(),
   };
 }
+function AdminShortcut({ ask, busy }) {
+  const session = useContext(AuthContext);
+  const saved = useSyncExternalStore(observeAdminShortcut, readAdminShortcut);
+  if (!session.currentUser?.emailVerified || !session.approved || session.role !== "admin") return null;
+  const enabled = saved === session.currentUser.email;
+  function configure() {
+    ask({
+      title: enabled ? "Remove the admin shortcut?" : "Use admin as your sign-in ID?",
+      detail: enabled
+        ? "This browser will forget your email. You can still sign in with Google or your full email address."
+        : "On this browser, type admin and your CloudQuiz password to sign in. Your email stays saved here after sign-out. Only enable this on a private device." +
+          (saved ? " This will replace the current shortcut." : ""),
+      label: enabled ? "Remove shortcut" : "Enable shortcut",
+      message: enabled ? "Shortcut removed." : "Use admin as your sign-in ID on this browser.",
+      reload: false,
+      action: () => updateAdminShortcut(enabled ? null : session),
+    });
+  }
+  return (
+    <button type="button" disabled={busy} onClick={configure}>
+      <FiKey /> {enabled ? "Admin shortcut on" : "Admin shortcut"}
+    </button>
+  );
+}
+
 export default function AdminDashboard() {
   const [params] = useSearchParams();
   const tab = params.get("tab");
@@ -160,19 +188,24 @@ export default function AdminDashboard() {
                   : "Updated " +
                     date(data.updated, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </p>
-            <button
-              disabled={loading || busy}
-              onClick={() => {
-                if (notices === false) {
-                  setNotices(null);
-                  retry((n) => n + 1);
-                }
-                refresh();
-              }}
-            >
-              <FiRefreshCw />
-              Refresh
-            </button>
+            <div className="row">
+              {active === "home" && import.meta.env.MODE !== "demo" && (
+                <AdminShortcut ask={ask} busy={busy} />
+              )}
+              <button
+                disabled={loading || busy}
+                onClick={() => {
+                  if (notices === false) {
+                    setNotices(null);
+                    retry((n) => n + 1);
+                  }
+                  refresh();
+                }}
+              >
+                <FiRefreshCw />
+                Refresh
+              </button>
+            </div>
           </div>
           {data ? (
             <Page key={params.toString()} {...settings} dark={dark} params={params} />

@@ -5,6 +5,7 @@ import { db } from "../../firebase/firebase";
 import { at, date, useClock } from "../Student/workspaceTools";
 import { Filter, Search, Identity, Metrics } from "./Elements";
 import { when, stats, matches, percent, plural } from "./metrics";
+import { matchesQuizFilter, quizStatus } from "../../utils/assessment";
 
 export function Activity({ attempts }) {
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -39,13 +40,11 @@ export function Quizzes({ quizzes, people, ask, busy }) {
   const [term, search] = useState(""),
     [filter, change] = useState("all");
   const now = useClock();
-  const closed = (q) => q.deadline && at(q.deadline) <= now;
   const list = quizzes.filter((q) => {
     const user = people.get(q.createdBy);
     return (
-      matches(term, q.title, q.topic, user?.name, user?.email) &&
-      (filter === "all" ||
-        (filter === "ai" ? q.aiGenerated : filter === "manual" ? !q.aiGenerated : closed(q)))
+      matches(term, q.title, q.topic, user?.name, user?.displayName, user?.email) &&
+      matchesQuizFilter(q, filter, now)
     );
   });
   function remove(q) {
@@ -79,7 +78,14 @@ export function Quizzes({ quizzes, people, ask, busy }) {
             label="Quiz filter"
             value={filter}
             change={change}
-            items={{ all: "All quizzes", ai: "AI generated", manual: "Manual", closed: "Closed" }}
+            items={{
+              all: "All quizzes",
+              open: "Open",
+              draft: "Drafts",
+              closed: "Closed",
+              ai: "AI generated",
+              manual: "Manual",
+            }}
           />
         </div>
         <p>
@@ -93,14 +99,14 @@ export function Quizzes({ quizzes, people, ask, busy }) {
           </span>
           <div className="grow">
             <h3>
-              {q.title} {q.status === "draft" && <small> · Draft</small>}
+              {q.title} <span className={"quiz-state " + quizStatus(q, now)}>{quizStatus(q, now)}</span>
             </h3>
             <p>
               {q.topic} · {q.duration} min · {q.aiGenerated ? "AI generated" : "Manual"}
             </p>
             <p>
               {people.get(q.createdBy)?.email || "Unknown teacher"} ·{" "}
-              {q.deadline ? (closed(q) ? "Closed " : "Due ") + when(q.deadline) : "No deadline"}
+              {q.deadline ? "Deadline " + when(q.deadline) : "No deadline"}
             </p>
           </div>
           <div>
@@ -129,8 +135,10 @@ export function Flagged({ flagged, people, library, params }) {
     matches(
       term,
       people.get(a.studentId)?.name,
+      people.get(a.studentId)?.displayName,
       people.get(a.studentId)?.email,
       library.get(a.quizId)?.title,
+      a.quizTitle,
     ),
   );
   if (order === "alerts") results.sort((a, b) => (b.activityCount || 0) - (a.activityCount || 0));
@@ -169,7 +177,8 @@ export function Flagged({ flagged, people, library, params }) {
                 <div className="grow">
                   <h3>{student?.email || a.studentId || "Unknown student"}</h3>
                   <p>
-                    {library.get(a.quizId)?.title || "Unavailable quiz"} · {when(a.submittedAt)}
+                    {a.quizTitle || library.get(a.quizId)?.title || "Unavailable quiz"} ·{" "}
+                    {when(a.submittedAt)}
                   </p>
                 </div>
                 <span className="status attention">{plural(a.activityCount || 0, "alert")}</span>

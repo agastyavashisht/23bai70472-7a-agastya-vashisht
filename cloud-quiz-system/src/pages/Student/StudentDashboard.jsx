@@ -16,6 +16,7 @@ import { AuthContext } from "../../context/AuthContext";
 import { Mascot } from "../../components/CloudGuide";
 import Workspace, { Exams, ExamButton } from "./Workspace";
 import { at, date, sections } from "./workspaceTools";
+import { percent, scoreOf, summarizeScores } from "../../utils/assessment";
 import Goals from "./Goals";
 import StudyGroups from "./StudyGroups";
 import AskTeacher from "./AskTeacher";
@@ -71,8 +72,7 @@ const LEVELS = [
 ];
 
 function calculate(attempts) {
-  const scores = attempts.filter((a) => a.total > 0).map((a) => (a.score * 100) / a.total);
-  const passed = scores.filter((score) => score >= 50).length;
+  const { scores, average, passRate, passed } = summarizeScores(attempts);
   const days = new Set(attempts.map((a) => date(a.submittedAt)));
   const day = new Date();
   let streak = 0;
@@ -82,10 +82,11 @@ function calculate(attempts) {
   }
   return {
     totalQuizzes: attempts.length,
-    avgScore: scores.length ? +(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : 0,
-    bestScore: Math.max(0, ...scores),
+    graded: scores.length,
+    avgScore: average === null ? 0 : Number(average.toFixed(1)),
+    bestScore: scores.length ? Math.max(...scores) : null,
     passedQuizzes: passed,
-    passRate: scores.length ? +((100 * passed) / scores.length).toFixed(1) : 0,
+    passRate,
     streak,
   };
 }
@@ -181,12 +182,16 @@ function Results({ items, compact }) {
             </h3>
             <p>{date(a.submittedAt, { dateStyle: "medium", timeStyle: "short" })}</p>
           </div>
-          <span className="quiet">
-            {a.score}/{a.total}
-          </span>
-          <strong className={a.score * 2 < a.total ? "low" : "mark"}>
-            {a.total ? Math.round((a.score * 100) / a.total) + "%" : "—"}
-          </strong>
+          {scoreOf(a) === null ? (
+            <span className="quiet">Ungraded</span>
+          ) : (
+            <>
+              <span className="quiet">
+                {a.score}/{a.total}
+              </span>
+              <strong className={a.score * 2 < a.total ? "low" : "mark"}>{percent(scoreOf(a))}</strong>
+            </>
+          )}
         </div>
       ))}
     </section>
@@ -194,22 +199,25 @@ function Results({ items, compact }) {
 }
 
 function Performance({ stats, items }) {
-  const recent = items.slice(0, 7).reverse();
+  const recent = items
+    .filter((a) => scoreOf(a) !== null)
+    .slice(0, 7)
+    .reverse();
   return (
     <section className="paper">
       <Heading title="Performance" />
       <div className="score">
-        {items.length ? stats.avgScore + "%" : "—"} <span>Average score</span>
+        {stats.graded ? percent(stats.avgScore) : "—"} <span>Average score</span>
       </div>
       {recent.length > 0 ? (
         <div className="bars">
           {recent.map((a) => {
-            const pct = a.total ? Math.round((100 * a.score) / a.total) : 0;
-            const caption = a.title + " · " + date(a.submittedAt) + " · " + pct + "%";
+            const pct = scoreOf(a);
+            const caption = a.title + " · " + date(a.submittedAt) + " · " + percent(pct);
             return (
               <div key={a.id} tabIndex={0} aria-label={caption} title={caption}>
                 <span style={{ height: Math.max(2, pct) + "%" }}>
-                  <b>{pct}%</b>
+                  <b>{percent(pct)}</b>
                 </span>
                 <small>{date(a.submittedAt, { month: "short", day: "numeric" })}</small>
               </div>
@@ -217,7 +225,9 @@ function Performance({ stats, items }) {
           })}
         </div>
       ) : (
-        <p className="empty">Take an exam to start tracking scores.</p>
+        <p className="empty">
+          {items.length ? "No graded scores yet." : "Take an exam to start tracking scores."}
+        </p>
       )}
       <div className="spread">
         <span>{stats.totalQuizzes} attempts</span>
@@ -236,8 +246,8 @@ function Progress({ stats, items }) {
         <section className="paper">
           <Heading title="At a glance" />
           {Object.entries({
-            "Best score": stats.bestScore.toFixed(1) + "%",
-            "Pass rate": stats.passRate + "%",
+            "Best score": percent(stats.bestScore),
+            "Pass rate": percent(stats.passRate),
             "Exams passed": stats.passedQuizzes,
             Level: level.name,
           }).map(([label, value]) => (
@@ -287,11 +297,13 @@ function Overview({ open, subjects, items, stats }) {
               <div className="details">
                 <span>
                   <FiClock />
-                  {next.duration} min
+                  {import.meta.env.MODE === "demo" && next.practiceEndsAt
+                    ? "Ends " + date(next.practiceEndsAt, { timeStyle: "short" })
+                    : next.duration + " min"}
                 </span>
                 <span>
                   <FiVideo />
-                  Camera required
+                  {import.meta.env.MODE === "demo" ? "Camera optional" : "Camera required"}
                 </span>
               </div>
               <div className="row">
