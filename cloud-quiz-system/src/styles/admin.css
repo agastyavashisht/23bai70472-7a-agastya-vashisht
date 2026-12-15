@@ -1,0 +1,442 @@
+.admin .stack,
+.admin .field {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.admin .stack > h2,
+.admin .stack > .spread:first-child {
+  margin: 0;
+}
+.admin .stack > div > h3 {
+  margin: 7px 0 3px;
+}
+.admin .sync {
+  margin-top: -13px;
+  margin-bottom: -12px;
+}
+.admin .sync button {
+  gap: 6px;
+}
+.admin .sync svg {
+  width: 14px;
+  height: 14px;
+}
+.admin .next {
+  padding: 23px 32px;
+}
+.admin .next h2 {
+  font-size: clamp(30px, 3vw, 42px);
+  margin: 7px 0;
+}
+.admin .next p {
+  font-size: 14px;
+  color: var(--ink);
+}
+.admin .next .row {
+  margin-top: 19px;
+}
+.admin .next .buddy {
+  max-width: 173px;
+}
+.admin .outline {
+  border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+}
+.admin .next .outline {
+  padding: 10px 14px;
+  color: var(--ink);
+}
+.admin .totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 16px 0;
+}
+.admin .totals > * {
+  padding: 2px clamp(14px, 2vw, 30px);
+  display: block;
+  border-radius: 0;
+  text-align: left;
+  color: var(--ink);
+}
+.admin .totals > * + * {
+  border-left: 1px solid var(--line);
+}
+.admin .totals svg {
+  width: 14px;
+  height: 14px;
+}
+.admin .totals .score {
+  font-size: 33px;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.admin .columns {
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  align-items: start;
+}
+.admin .columns.board {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+}
+.admin .identity,
+.admin .actions,
+.admin .status,
+.admin .event {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin .identity .initial {
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+}
+.admin .line h3 {
+  margin-bottom: 2px;
+}
+.admin .line .identity p:first-letter,
+.admin .role {
+  text-transform: capitalize;
+}
+.admin .status {
+  font-size: 12px;
+  font-weight: 550;
+  gap: 5px;
+  color: var(--primary);
+  justify-self: start;
+}
+.admin .status svg {
+  width: 14px;
+}
+.admin .attention,
+.admin .alertRow > svg:first-child,
+.admin .incidentTitle > svg:first-child {
+  color: #955119;
+}
+.admin.night .attention,
+.admin.night .alertRow > svg:first-child,
+.admin.night .incidentTitle > svg:first-child {
+  color: #efbf86;
+}
+.admin .count {
+  display: inline-block;
+  font: 600 12px/23px system-ui;
+  vertical-align: middle;
+  background: var(--soft);
+  color: var(--primary);
+  border-radius: 8px;
+  padding: 0 8px;
+}
+.admin .alertRow,
+.admin .incidentTitle {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 13px;
+  color: var(--ink);
+  padding: 10px 2px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.admin .alertRow span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.admin .alertRow:last-child {
+  padding-bottom: 2px;
+}
+.admin .bars {
+  margin: 38px 0 22px;
+  height: 96px;
+}
+.admin .notice {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.admin .notice h3 {
+  margin: 5px 0;
+}
+.admin .notice p,
+.admin .review p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin .notice:last-child {
+  padding-bottom: 0;
+}
+.admin .field {
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+  color: var(--ink);
+}
+.admin .field :is(input:not([type="radio"]), textarea) {
+  width: 100%;
+  font: 400 14px/1.6 system-ui;
+}
+.admin textarea {
+  resize: vertical;
+}
+.admin main input[type="search"] {
+  width: 262px;
+  max-width: 100%;
+}
+.admin .userRow {
+  display: grid;
+  align-items: center;
+  grid-template-columns:
+    20px minmax(0, 2.8fr) minmax(70px, 0.7fr) minmax(82px, 1fr) minmax(90px, 1fr)
+    150px;
+  gap: 12px;
+  padding: 14px 0;
+}
+.admin .userBlock,
+.admin .pager {
+  border-top: 1px solid var(--line);
+}
+.admin .tablehead {
+  color: var(--muted);
+  font-size: 12px;
+  background: var(--page);
+  padding: 9px 0;
+}
+.admin .tablehead span:last-child {
+  text-align: right;
+  padding-right: 14px;
+}
+.admin .userRow .actions {
+  justify-content: flex-end;
+  gap: 1px;
+}
+.admin .directory input[type="checkbox"] {
+  height: 16px;
+  width: 16px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+  padding: 0;
+  appearance: auto;
+}
+.admin .directory label {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--ink);
+}
+.admin .manage {
+  background: var(--soft);
+  padding: 10px;
+  border-radius: 9px;
+  justify-content: flex-end;
+  margin-bottom: 14px;
+}
+.admin .pager {
+  padding-top: 14px;
+}
+.admin .danger,
+.admin .danger:hover:not(:disabled) {
+  background: var(--alert);
+  color: var(--on);
+}
+.admin .track {
+  height: 8px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--soft);
+  margin-top: 7px;
+}
+.admin .track span {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--primary);
+}
+.admin .incidentTitle {
+  padding: 18px 4px;
+}
+.admin .incidentTitle strong {
+  min-width: 52px;
+  text-align: right;
+}
+.admin .incidentTitle span:last-child {
+  font-size: 20px;
+}
+.admin .evidence {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.admin .event {
+  margin-top: 9px;
+}
+.admin .event time {
+  font-size: 13px;
+}
+.admin .line,
+.admin .row,
+.admin .spread {
+  min-width: 0;
+}
+@media (max-width: 1130px) {
+  .admin .columns,
+  .admin .columns.board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin .userRow {
+    grid-template-columns: 18px minmax(0, 1fr) 75px 84px 140px;
+    gap: 8px;
+  }
+  .admin .userRow .joined,
+  .admin .tablehead span:nth-child(5) {
+    display: none;
+  }
+}
+@media (max-width: 930px) {
+  .admin .directory .tablehead {
+    display: none;
+  }
+  .admin .userRow {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    grid-template-areas: "check person person" ". info approval" ". action action";
+  }
+  .admin .userRow .identity {
+    grid-area: person;
+  }
+  .admin .userRow .role {
+    grid-area: info;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .admin .userRow .status {
+    grid-area: approval;
+  }
+  .admin .userRow .actions {
+    grid-area: action;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 680px) {
+  .admin .totals.paper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px 0;
+    row-gap: 12px;
+  }
+  .admin .totals > *:nth-child(odd) {
+    border: 0;
+  }
+  .admin .totals .score {
+    font-size: 28px;
+  }
+  .admin .next {
+    padding: 19px;
+  }
+  .admin .row {
+    gap: 8px;
+  }
+  .admin .next .row a {
+    font-size: 12px;
+    padding: 9px;
+    gap: 5px;
+  }
+  .admin .libraryRow,
+  .admin .incidentTitle,
+  .admin .event {
+    flex-wrap: wrap;
+  }
+  .admin .libraryRow .grow,
+  .admin .incidentTitle .grow {
+    flex-basis: 75%;
+  }
+  .admin .libraryRow > div:nth-last-child(2) {
+    margin-left: 50px;
+    flex: 1;
+  }
+  .admin .incidentTitle .status {
+    margin-left: 29px;
+    margin-right: auto;
+  }
+  .admin .identity .initial {
+    width: 32px;
+    height: 32px;
+  }
+  .admin .alertRow {
+    gap: 8px;
+  }
+  .admin .sync {
+    margin: -6px 0;
+  }
+  .admin .sync .row {
+    gap: 5px;
+  }
+  .admin .line .outline {
+    font-size: 12px;
+  }
+}
+@media (max-width: 520px) {
+  .admin .next .buddy {
+    width: 80px;
+  }
+  .admin .next h2 {
+    font-size: 28px;
+    margin-top: 34px;
+  }
+  .admin .line .identity {
+    gap: 7px;
+  }
+  .admin .line .identity p {
+    font-size: 12px;
+  }
+  .admin .line .status svg {
+    display: none;
+  }
+}
+
+.admin .requests {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.admin .requests a {
+  font-size: 14px;
+  color: var(--primary);
+  padding: 2px 0;
+  min-height: 26px;
+  gap: 4px;
+}
+.admin .requests svg {
+  width: 14px;
+  height: 14px;
+}
+.admin .requests a:hover {
+  background: none;
+  text-decoration: underline;
+}
+.admin .filters {
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+.admin .review p {
+  max-height: 45svh;
+  overflow: auto;
+}
+.admin .tablehead span {
+  font-weight: 600;
+}
+.admin .directory .identity p {
+  text-transform: none;
+}
+@media (max-width: 680px) {
+  .admin .filters {
+    width: 100%;
+  }
+  .admin main .filters input[type="search"] {
+    width: 100%;
+  }
+  .admin .filters select {
+    font-size: 12px;
+    padding: 9px 6px;
+    flex: 1;
+  }
+}
