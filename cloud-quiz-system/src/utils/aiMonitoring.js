@@ -51,32 +51,26 @@ export const loadFaceDetectionModel = async () => {
 };
 
 export const detectFaces = async (videoElement) => {
-  if (!tfAvailable) {
-    // Fallback: simulate single face detected so no false flags
-    return [{
-      topLeft: [100, 100],
-      bottomRight: [300, 300],
-      probability: [0.9],
-    }];
-  }
+  // Only a successfully processed frame can report zero faces.
+  if (!tfAvailable || !videoElement) return null;
 
   if (!model) {
     model = await loadFaceDetectionModel();
   }
 
-  if (!model || !videoElement) return [];
+  if (!model) return null;
 
   try {
     const predictions = await model.estimateFaces(videoElement, false);
-    console.log('Face detection results:', predictions.length, 'faces detected');
-    return predictions;
+    return Array.isArray(predictions) ? predictions : null;
   } catch (error) {
     console.error('Error detecting faces:', error);
-    return [];
+    return null;
   }
 };
 
 export const analyzeSuspiciousActivity = (faces, previousState = {}) => {
+  if (!Array.isArray(faces)) return { unavailable: true, suspicious: false, reasons: [] };
   const result = {
     faceCount: faces.length,
     suspicious: false,

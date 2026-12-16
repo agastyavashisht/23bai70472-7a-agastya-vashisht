@@ -1,0 +1,59 @@
+/* Keep the supplied 3:1 lockup on both account screens. */
+.edcue-lockup,
+.edcue-mark {
+  display: block;
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  line-height: 0;
+}
+.edcue-lockup {
+  width: clamp(112px, 34vw, 159px);
+  aspect-ratio: 3;
+}
+.edcue-lockup img,
+.edcue-mark img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+}
+/* Only the lettering needs extra contrast on the charcoal header. */
+.edcue-lockup .edcue-reverse {
+  display: none;
+}
+.cq:not(.cq-light) .edcue-lockup .edcue-reverse {
+  display: block;
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 35%);
+  filter: brightness(0) invert(1);
+}
+.edcue-mark {
+  width: 48px;
+  aspect-ratio: 1;
+}
+.edcue-mark img {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  /* Square viewport covering only the first 750 pixels. */
+  width: 289.6%;
+}
+:is(.hub.dim, .student.night) .edcue-mark {
+  filter: drop-shadow(0 0 1px #d1f0dd99);
+}
+@media (max-width: 840px) {
+  .edcue-mark {
+    width: 41px;
+  }
+  .edcue-lockup {
+    width: clamp(106px, 34vw, 132px);
+  }
+}
+@media (max-width: 340px) {
+  .edcue-lockup {
+    width: 98px;
+  }
+}

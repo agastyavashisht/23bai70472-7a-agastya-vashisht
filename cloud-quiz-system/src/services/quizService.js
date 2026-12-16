@@ -52,7 +52,9 @@ export function watchStudentDashboard(uid, receive, fail) {
   };
   const rows = (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id }));
   const a = onSnapshot(
-    collection(db, "quizzes"),
+    db.type === "document"
+      ? query(collection(db, "quizzes"), where("status", "==", "published"))
+      : collection(db, "quizzes"),
     (snap) => {
       quizzes = rows(snap);
       emit();
@@ -73,23 +75,36 @@ export function watchStudentDashboard(uid, receive, fail) {
   };
 }
 export async function getQuizAttempts(quizId) {
-  const snap = await getDocs(query(collection(db, "attempts"), where("quizId", "==", quizId)));
+  const snap = await getDocs(
+    query(collection(db, "attempts"), where("quizId", "==", quizId)),
+  );
   return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
 }
 export async function getAttemptsByTeacher(teacherId, quizzes) {
-  const mine = (quizzes || (await getAllQuizzes())).filter((q) => q.createdBy === teacherId);
+  const mine = (quizzes || (await getAllQuizzes())).filter(
+    (q) => q.createdBy === teacherId,
+  );
   const results = [];
   for (let i = 0; i < mine.length; i += 8)
-    results.push(...(await Promise.all(mine.slice(i, i + 8).map((q) => getQuizAttempts(q.id)))).flat());
+    results.push(
+      ...(
+        await Promise.all(
+          mine.slice(i, i + 8).map((q) => getQuizAttempts(q.id)),
+        )
+      ).flat(),
+    );
   return results;
 }
 export const updateQuiz = async (quizId, quizData) => {
-  await updateDoc(doc(db, "quizzes", quizId), { ...quizData, updatedAt: Date.now() });
+  await updateDoc(doc(db, "quizzes", quizId), {
+    ...quizData,
+    updatedAt: Date.now(),
+  });
   return true;
 };
 
 export async function deleteQuiz(quizId) {
-  const batch = writeBatch(db);
+  const batch = writeBatch(db.firestore || db);
   for (const group of ["questions", "ai_drafts"]) {
     const snap = await getDocs(collection(db, "quizzes", quizId, group));
     snap.docs.forEach((d) => batch.delete(d.ref));
@@ -118,7 +133,10 @@ export const updateQuestion = async (quizId, questionId, questionData) => {
 };
 
 export async function getStudentAttempts(studentId) {
-  const attempts = query(collection(db, "attempts"), where("studentId", "==", studentId));
+  const attempts = query(
+    collection(db, "attempts"),
+    where("studentId", "==", studentId),
+  );
   const snapshot = await getDocs(attempts);
   return snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id }));
 }

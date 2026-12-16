@@ -6,6 +6,7 @@ import aiRoutes from "./routes/ai.js";
 import syllabusRoutes from "./routes/syllabus.js";
 import subjectRoutes from "./routes/subjects.js";
 
+import workspaces from "./routes/workspaces.js";
 import exams, { closeExpired } from "./routes/exams.js";
 const app = express();
 if (process.env.RENDER === "true") app.set("trust proxy", 1);
@@ -14,8 +15,7 @@ const PORT = process.env.PORT || 5000;
 // ── CORS ──────────────────────────────────────────────────────
 app.use(
   cors({
-    origin: true, // allow all origins — restrict after confirming deployment works
-    credentials: true,
+    origin: process.env.FRONTEND_URL?.split(",").map(x => x.trim().replace(/\/+$/, "")) || true,
   }),
 );
 
@@ -36,6 +36,7 @@ const aiGenerateLimiter = rateLimit({
 });
 
 // ── Routes ────────────────────────────────────────────────────
+app.use("/api/workspaces",workspaces);
 app.use("/api/exams", exams);
 app.use("/api/ai", aiGenerateLimiter, aiRoutes);
 app.use("/api/syllabus", syllabusRoutes);
@@ -75,7 +76,7 @@ sweep();
 app.listen(PORT, () => {
   console.log(`✅ Quiz AI Backend running on http://localhost:${PORT}`);
   console.log(
-    `   Gemini API: ${process.env.GEMINI_API_KEY ? "✓ configured" : "✗ missing GEMINI_API_KEY"}`,
+    `   Groq API: ${process.env.GROQ_API_KEY ? "✓ configured" : "✗ missing GROQ_API_KEY"}`,
   );
   console.log(
     `   Firebase:   ${process.env.FIREBASE_PROJECT_ID ? "✓ configured" : "✗ missing FIREBASE_PROJECT_ID"}`,

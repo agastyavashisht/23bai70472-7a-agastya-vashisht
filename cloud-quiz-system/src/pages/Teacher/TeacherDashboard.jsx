@@ -353,7 +353,7 @@ function Inbox({ latest, chat, uid }) {
       .filter((m) => m.receiverId === uid && m.senderId === student.id && !m.read)
       .slice(0, 100);
     if (!unread.length) return;
-    const batch = writeBatch(db);
+    const batch = writeBatch(db.firestore || db);
     for (const m of unread) batch.update(doc(db, "messages", m.id), { read: true });
     batch.commit().catch(() => error("Could not mark messages as read."));
   }, [student, uid, chat, error]);

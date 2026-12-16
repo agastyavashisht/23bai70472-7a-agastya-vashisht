@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { begin, checkpoint, grade, problem, publicSession } from "./examLogic.js";
-export function createExamService(db) {
+export function createExamService(db, authorizeStart) {
   const checked = (value) => {
     if (typeof value !== "string" || !value || value.includes("/") || value.length > 256)
       throw problem(400, "Invalid identifier.");
@@ -38,6 +38,7 @@ export function createExamService(db) {
           const quizRef = db.collection("quizzes").doc(quizId);
           const quiz = await tx.get(quizRef);
           if (!quiz.exists) throw problem(404, "Quiz unavailable.");
+          if (authorizeStart) await authorizeStart(tx,quiz.data());
           if (quiz.data().singleAttempt) {
             const completed = await tx.get(db.collection("completedExams").doc(key));
             if (completed.exists) return { resultId: completed.data().resultId };
@@ -59,18 +60,31 @@ export function createExamService(db) {
       }
       if (!session || input?.id !== session.id) throw problem(409, "Reopen the exam to resume.");
       const now = Date.now();
-      if (now < session.endsAt && input.revision <= session.revision && action === "submit")
-        throw problem(409, "A newer answer was saved in another tab. Refresh to resume.");
-      if (now < session.endsAt && !Number.isSafeInteger(input.revision))
+      if (now >= session.endsAt) return finish(tx, ref, session, now);
+      if (!Number.isSafeInteger(input.revision))
         throw problem(400, "Invalid revision.");
+      // A tab can have several requests in flight. A different tab may take over
+      // only from the version it actually loaded, even if its local counter is higher.
+      const writer = input.writer ?? null;
+      if (writer !== null && (typeof writer !== "string" || !writer || writer.length > 100 ||
+          !Number.isSafeInteger(input.baseRevision)))
+        throw problem(400, "Invalid exam save.");
+      const digest = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+      if (action === "save" && input.revision === session.revision && session.digest === digest)
+        return { revision: session.revision, serverTime: now };
+      const sameWriter = writer && writer === session.writer;
+      const legacy = !writer && !session.writer && input.baseRevision === undefined;
+      if (input.revision <= session.revision ||
+          (!legacy && !sameWriter && input.baseRevision !== session.revision))
+        throw problem(409, "This exam changed in another tab. Reload to see the saved answers.");
       const next = checkpoint(session, input, now);
       if (Buffer.byteLength(JSON.stringify(next.progress)) > 220000)
         throw problem(413, "Answer notes are too long. Shorten your comments.");
-      if (action === "submit" || now >= session.endsAt || next.progress.activityCount >= 10)
+      if (action === "submit" || next.progress.activityCount >= 10)
         return finish(tx, ref, next, now);
       if (Buffer.byteLength(JSON.stringify(next)) > 940000)
         throw problem(413, "Answer notes are too long. Shorten your comments.");
-      if (next !== session) tx.update(ref, { progress: next.progress, revision: next.revision });
+      tx.update(ref, { progress: next.progress, revision: next.revision, writer, digest });
       return { revision: next.revision, serverTime: now };
     });
   }

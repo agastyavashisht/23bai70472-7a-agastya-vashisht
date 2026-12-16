@@ -3,6 +3,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "../firebase/firebase";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
+import EdCue from "./EdCue";
 import { ThemeContext } from "../context/ThemeContext";
 
 export default function Navbar() {
@@ -44,8 +45,7 @@ export default function Navbar() {
           onClick={() => navigate(config.home || '/')}
           style={{ cursor: 'pointer', userSelect: 'none' }}
         >
-          <span style={{ fontSize: '20px', marginRight: '6px' }}>⚡</span>
-          CloudQuiz
+          <EdCue />
         </div>
 
         {/* Nav links */}

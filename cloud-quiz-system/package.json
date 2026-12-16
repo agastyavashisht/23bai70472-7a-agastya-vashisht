@@ -4,10 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "lint": "eslint .",
-    "preview": "vite preview"
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner",
+    "lint": "eslint src demo --max-warnings 0",
+    "test": "node --test tests/*.test.mjs",
+    "test:emulator": "node tests/workspace-emulator.mjs",
+    "preview": "vite preview --configLoader runner"
   },
   "dependencies": {
     "@tensorflow-models/blazeface": "^0.0.7",
@@ -22,6 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",

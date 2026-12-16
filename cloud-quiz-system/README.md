@@ -1,4 +1,8 @@
-# ☁️ CloudQuiz — AI-Powered Quiz & Learning Management System
+# EdCue
+
+The EdCue account screens use the original transparent artwork in `src/assets/edcue.png`. The compact navigation and browser icon show only the cloud. Existing Firebase configuration and saved user preferences retain their original identifiers.
+
+**Free workspace release** — Start with the [workspace guide](WORKSPACES.md) for setup, testing and deployment. It supersedes the original onboarding and approval instructions below.
 
 A full-stack web application for educational institutions to manage quizzes, syllabi, and student performance — with AI quiz generation, real-time camera proctoring, and an AI tutor built in.
 
@@ -81,7 +85,7 @@ npm run dev
 
 ## Practice workspace
 
-Choose **Student**, **Teacher** or **Admin** on the sign-in page. The demo uses sample data in memory and requires no credentials. Switch roles in one tab to see how quiz publishing, attempts and reporting work together. Reloading resets the workspace.
+Choose **Try now** on the sign-in page. Explore the sample college as its owner, then switch to a student, teacher or platform administrator from inside the preview. Sample data stays in memory and requires no credentials. Reloading resets the workspace.
 
 For the optional camera preview and information about real accounts, see [Practice access](DEMO_CREDENTIALS.md).
 

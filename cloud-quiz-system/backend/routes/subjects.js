@@ -1,11 +1,11 @@
 import { Router } from "express";
-import { db } from "../firebase-admin.js";
+
 import { verifyToken, requireTeacher } from "../middleware/auth.js";
 
 const router = Router();
 async function owned(req, res, next) {
   try {
-    const subject = await db.collection("subjects").doc(req.params.subjectId).get();
+    const subject = await req.db.collection("subjects").doc(req.params.subjectId).get();
     if (subject.data()?.createdBy !== req.user.uid)
       return res.status(403).json({ error: "Subject unavailable." });
     next();
@@ -19,7 +19,7 @@ async function owned(req, res, next) {
 ============================================================ */
 router.get("/all", verifyToken, async (req, res) => {
   try {
-    const snap = await db.collection("subjects").get();
+    const snap = await req.db.collection("subjects").get();
     const subjects = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     res.json({ subjects });
   } catch (err) {
@@ -32,10 +32,10 @@ router.get("/all", verifyToken, async (req, res) => {
 ============================================================ */
 router.get("/:subjectId/detail", verifyToken, async (req, res) => {
   try {
-    const subjectDoc = await db.collection("subjects").doc(req.params.subjectId).get();
+    const subjectDoc = await req.db.collection("subjects").doc(req.params.subjectId).get();
     if (!subjectDoc.exists) return res.status(404).json({ error: "Subject not found" });
 
-    const unitsSnap = await db
+    const unitsSnap = await req.db
       .collection("subjects")
       .doc(req.params.subjectId)
       .collection("units")
@@ -45,7 +45,7 @@ router.get("/:subjectId/detail", verifyToken, async (req, res) => {
       .sort((a, b) => (a.order || 0) - (b.order || 0));
 
     // Get quizzes linked to this subject
-    const quizzesSnap = await db
+    const quizzesSnap = await req.db
       .collection("quizzes")
       .where("subjectId", "==", req.params.subjectId)
       .get();
@@ -65,7 +65,7 @@ router.get("/:subjectId/detail", verifyToken, async (req, res) => {
 ============================================================ */
 router.get("/", verifyToken, requireTeacher, async (req, res) => {
   try {
-    const snap = await db.collection("subjects").where("createdBy", "==", req.user.uid).get();
+    const snap = await req.db.collection("subjects").where("createdBy", "==", req.user.uid).get();
     const subjects = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     res.json({ subjects });
   } catch (err) {
@@ -86,7 +86,7 @@ router.post("/", verifyToken, requireTeacher, async (req, res) => {
   }
 
   try {
-    const subjectRef = db.collection("subjects").doc();
+    const subjectRef = req.db.collection("subjects").doc();
     await subjectRef.set({
       name: name.trim(),
       description,
@@ -124,7 +124,7 @@ router.post("/", verifyToken, requireTeacher, async (req, res) => {
 router.delete("/:subjectId", verifyToken, requireTeacher, async (req, res) => {
   const { subjectId } = req.params;
   try {
-    const subjectRef = db.collection("subjects").doc(subjectId);
+    const subjectRef = req.db.collection("subjects").doc(subjectId);
     const subjectDoc = await subjectRef.get();
 
     if (!subjectDoc.exists || subjectDoc.data().createdBy !== req.user.uid) {
@@ -133,7 +133,7 @@ router.delete("/:subjectId", verifyToken, requireTeacher, async (req, res) => {
 
     // Delete all units
     const unitsSnap = await subjectRef.collection("units").get();
-    const batch = db.batch();
+    const batch = req.db.batch();
     unitsSnap.docs.forEach((d) => batch.delete(d.ref));
     batch.delete(subjectRef);
     await batch.commit();
@@ -150,7 +150,7 @@ router.delete("/:subjectId", verifyToken, requireTeacher, async (req, res) => {
 ============================================================ */
 router.get("/:subjectId/units", verifyToken, requireTeacher, owned, async (req, res) => {
   try {
-    const snap = await db.collection("subjects").doc(req.params.subjectId).collection("units").get();
+    const snap = await req.db.collection("subjects").doc(req.params.subjectId).collection("units").get();
     const units = snap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -173,7 +173,7 @@ router.post("/:subjectId/units", verifyToken, requireTeacher, owned, async (req,
   }
 
   try {
-    const unitRef = db.collection("subjects").doc(req.params.subjectId).collection("units").doc();
+    const unitRef = req.db.collection("subjects").doc(req.params.subjectId).collection("units").doc();
 
     await unitRef.set({ name, content, order, topics, createdAt: Date.now() });
     res.json({ success: true, unitId: unitRef.id });
@@ -189,7 +189,7 @@ router.post("/:subjectId/units", verifyToken, requireTeacher, owned, async (req,
 router.put("/:subjectId/units/:unitId", verifyToken, requireTeacher, owned, async (req, res) => {
   const { name, content } = req.body;
   try {
-    await db
+    await req.db
       .collection("subjects")
       .doc(req.params.subjectId)
       .collection("units")
@@ -207,7 +207,7 @@ router.put("/:subjectId/units/:unitId", verifyToken, requireTeacher, owned, asyn
 ============================================================ */
 router.delete("/:subjectId/units/:unitId", verifyToken, requireTeacher, owned, async (req, res) => {
   try {
-    await db
+    await req.db
       .collection("subjects")
       .doc(req.params.subjectId)
       .collection("units")

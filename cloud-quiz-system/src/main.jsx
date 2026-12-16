@@ -1,3 +1,5 @@
+import { classId } from "./firebase/firebase";
+import "./edcueIcon";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
@@ -8,7 +10,7 @@ import { ToastProvider } from "./context/ToastProvider";
 import "./styles/global.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
-  <BrowserRouter>
+  <BrowserRouter basename={classId?'/c/'+classId:'/'}>
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>

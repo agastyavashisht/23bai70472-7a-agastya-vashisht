@@ -23,7 +23,7 @@ export default function StudyGroups() {
   }
   return groups ? (
     <>
-      <p>Study groups and their messages are visible to all approved students.</p>
+      <p>Study groups and their messages are shared with students in this learning space.</p>
       <Conversation contacts={groups} group create={create} />
     </>
   ) : (

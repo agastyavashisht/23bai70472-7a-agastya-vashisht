@@ -1,10 +1,9 @@
 import { Router } from 'express';
 import multer from 'multer';
-import Groq from 'groq-sdk';
+import { aiClient } from '../gemini.js';
 import { verifyToken, requireTeacher } from '../middleware/auth.js';
 
 const router = Router();
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
 // Store files in memory (we process them immediately)
 const upload = multer({
@@ -108,7 +107,7 @@ router.post('/parse-document', verifyToken, requireTeacher, upload.single('file'
 
 async function extractTextFromImage(base64, mimeType) {
   // Use Groq's vision model to extract text from image
-  const completion = await groq.chat.completions.create({
+  const completion = await aiClient().chat.completions.create({
     model: 'qwen/qwen3.8-27b',
     messages: [
       {
@@ -169,7 +168,7 @@ Rules:
 - Minimum 1 unit, maximum 20 units
 - Return ONLY the JSON, no markdown`;
 
-  const completion = await groq.chat.completions.create({
+  const completion = await aiClient().chat.completions.create({
     model: 'openai/gpt-oss-120b',
     messages: [{ role: 'user', content: prompt }],
     temperature: 0.2,

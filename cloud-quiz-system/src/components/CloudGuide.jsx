@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, useId} from "react";
 import { Link } from "react-router-dom";
-import { FiCloud, FiCheck, FiCpu, FiClock, FiBarChart2, FiEye, FiEyeOff, FiSun, FiMoon, FiArrowUpRight, FiPause, FiPlay } from "react-icons/fi";
+import { FiCpu, FiClock, FiBarChart2, FiEye, FiEyeOff, FiSun, FiMoon, FiArrowUpRight, FiPause, FiPlay } from "react-icons/fi";
+import EdCue from "./EdCue";
 import "../styles/login-sage.css";
 
 export function Field({label,type="text",onChange,...props}) {
@@ -153,10 +154,10 @@ export function Mascot({cover,joy,paused,light,shyAt=null}) {
       window.removeEventListener("input",read);
     };
   },[cover,joy,paused,light,shyAt]);
-  return <canvas ref={canvas} width="660" height="474" aria-label="CloudQuiz cloud mascot"/>;
+  return <canvas ref={canvas} width="660" height="474" aria-label="EdCue cloud mascot"/>;
 }
 
-export default function AuthLayout({children,title,subtitle,signup,verified,busy}){
+export default function AuthLayout({children,title,subtitle,signup,verified,busy,onTry}){
   const [light,setLight]=useState(()=>localStorage.getItem("cloudQuizAuthTheme")!=="dark");
   const [paused,setPaused]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [field,setField]=useState("");
@@ -199,7 +200,7 @@ export default function AuthLayout({children,title,subtitle,signup,verified,busy
   if(field==="email")message="I’m following along!";
   if(shyAt!==null)message="You’ve got this!";
   if(cover)message="No peeking, I promise!";
-  if(busy)message="Opening your demo…";
+  if(busy)message="Welcome back!";
   if(verified)message="Check your inbox!";
   function changeTheme(){
     localStorage.setItem("cloudQuizAuthTheme",light?"dark":"light");
@@ -207,17 +208,17 @@ export default function AuthLayout({children,title,subtitle,signup,verified,busy
   }
   return <div className={light?"cq cq-light":"cq"}>
     <header>
-      <Link to="/" className="cq-logo"><span><FiCloud/><FiCheck/></span>CloudQuiz</Link>
+      <Link to="/" className="cq-logo"><EdCue withName/></Link>
       <button type="button" aria-label={paused?"Play motion":"Pause motion"} title={paused?"Play motion":"Pause motion"} onClick={()=>setPaused(!paused)}>{paused?<FiPlay/>:<FiPause/>}</button>
       <button type="button" className="cq-toggle" onClick={changeTheme} aria-label={light?"Dark mode":"Light mode"}>{light?<FiMoon/>:<FiSun/>}<span>{light?"Dark mode":"Light mode"}</span></button>
-      <Link className="cq-action" to={signup?"/":"/signup"}>{signup?"Sign in":"Create account"}<FiArrowUpRight/></Link>
+      <>{signup ? <Link className="cq-action" to="/">Sign in<FiArrowUpRight/></Link> : <button type="button" className="cq-try" onClick={onTry} disabled={busy} title="Explore a sample college without an account">Try now <FiArrowUpRight aria-hidden="true"/></button>}</>
     </header>
     <main>
       <section className="cq-intro">
         <div className="cq-copy">
-          <small>Online exams &amp; learning</small>
-          <h1>{signup?"Join CloudQuiz.":"Create quizzes."}<br/>{signup?"Learn together. ":"Take exams. "}<em>Track progress.</em></h1>
-          <p>Teachers can turn a syllabus into a quiz. Students can take timed exams and review their results.</p>
+          <small>Assessments for education</small>
+          <h1>{signup?"Join EdCue.":"Create quizzes."}<br/>{signup?"Learn together. ":"Take exams. "}<em>Track progress.</em></h1>
+          <p>Build exams from your syllabus, manage classes across departments and review results in one place.</p>
         </div>
         <div className="cq-art">
           <Mascot cover={cover} joy={verified} paused={paused} light={light} shyAt={shyAt}/>

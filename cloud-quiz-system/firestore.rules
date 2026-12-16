@@ -2,14 +2,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
-      return request.auth != null && !(request.auth.token.email in
+      return request.auth != null && request.auth.token.email is string && !(request.auth.token.email.lower() in
         ['admin@quiz.com','student@quiz.com','teacher@quiz.com']);
     }
     function profile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
     function active() {
-      return signedIn() && request.auth.token.email_verified == true && profile().approved == true;
+      return signedIn() && request.auth.token.email_verified == true && profile().approved == true
+        && profile().get('suspended',false) == false;
     }
     function role(name) { return active() && profile().role == name; }
     function admin() { return role('admin'); }
@@ -84,5 +85,73 @@ service cloud.firestore {
       match /units/{unit} { allow read: if active(); }
     }
     match /tutor_interactions/{id} { allow read: if admin(); }
+    // New workspaces are separate from the original school. Provisioning and
+    // membership changes go through the verified server, never client writes.
+    match /classrooms/{cid} {
+      function classroom() { return get(/databases/$(database)/documents/classrooms/$(cid)).data; }
+      function person(uid) { return get(/databases/$(database)/documents/classrooms/$(cid)/users/$(uid)).data; }
+      function inClass() {
+        let uid = request.auth.uid;
+        let wid = classroom().wid;
+        let me = person(uid);
+        return signedIn() && request.auth.token.email_verified == true
+          && (!exists(/databases/$(database)/documents/users/$(uid)) || profile().get('suspended',false) == false)
+          && me.approved == true && me.email == request.auth.token.email.lower()
+          && classroom().get('deletedAt', 0) == 0
+          && get(/databases/$(database)/documents/workspaces/$(wid)).data.get('deletedAt', 0) == 0
+          && get(/databases/$(database)/documents/workspaces/$(wid)).data.state == 'active'
+          && get(/databases/$(database)/documents/workspaces/$(wid)/members/$(uid)).data.active == true;
+      }
+      function staff() { return inClass() && classroom().teacher == request.auth.uid && person(request.auth.uid).role == 'teacher'; }
+      function learner() { return inClass() && person(request.auth.uid).role == 'student'; }
+      function managesClassQuiz(qid) {
+        return staff() && get(/databases/$(database)/documents/classrooms/$(cid)/quizzes/$(qid)).data.createdBy == request.auth.uid;
+      }
+      match /users/{uid} {
+        allow read: if inClass() && (uid == request.auth.uid || staff() ||
+          (resource.data.role == 'teacher' && resource.data.approved == true));
+      }
+      match /quizzes/{qid} {
+        allow read: if staff() || (learner() && resource.data.status == 'published');
+        allow create: if staff() && request.resource.data.createdBy == request.auth.uid;
+        allow update: if staff() && resource.data.createdBy == request.auth.uid &&
+          request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if staff() && resource.data.createdBy == request.auth.uid;
+        match /questions/{id} { allow read, write: if managesClassQuiz(qid); }
+        match /ai_drafts/{id} { allow read, delete: if managesClassQuiz(qid); }
+      }
+      match /attempts/{aid} {
+        allow read: if staff() || (learner() && resource.data.studentId == request.auth.uid);
+      }
+      match /studentGoals/{uid} { allow read,write: if learner() && request.auth.uid == uid; }
+      match /announcements/{id} { allow read: if inClass(); }
+      match /messages/{mid} {
+        allow read: if inClass() && request.auth.uid in resource.data.participants;
+        allow create: if inClass() && request.resource.data.senderId == request.auth.uid &&
+          request.resource.data.participants == [request.auth.uid, request.resource.data.receiverId] &&
+          request.resource.data.receiverId is string && request.resource.data.receiverId.matches('^[a-zA-Z0-9_-]+$') &&
+          request.resource.data.text is string && request.resource.data.text.size() > 0 &&
+          request.resource.data.text.size() <= 4000 && request.resource.data.timestamp == request.time &&
+          exists(/databases/$(database)/documents/classrooms/$(cid)/users/$(request.resource.data.receiverId)) &&
+          person(request.resource.data.receiverId).approved == true &&
+          person(request.resource.data.receiverId).role != person(request.auth.uid).role;
+        allow update: if inClass() && resource.data.receiverId == request.auth.uid &&
+          request.resource.data.read == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      }
+      match /studyGroups/{gid} {
+        allow read: if learner();
+        allow create: if learner() && request.resource.data.createdBy == request.auth.uid;
+        match /messages/{mid} {
+          allow read: if learner();
+          allow create: if learner() && request.resource.data.userId == request.auth.uid &&
+            request.resource.data.text is string && request.resource.data.text.size() > 0 &&
+            request.resource.data.text.size() <= 4000 && request.resource.data.timestamp == request.time;
+        }
+      }
+      match /subjects/{sid} {
+        allow read: if inClass();
+        match /units/{id} { allow read: if inClass(); }
+      }
+    }
   }
 }

@@ -147,24 +147,7 @@
   border-right: 1px solid var(--line);
 }
 .student .wordmark {
-  font-size: 21px;
-  letter-spacing: -0.8px;
-  color: var(--ink);
-  position: relative;
-  padding: 4px 9px;
-}
-.student .wordmark svg {
-  width: 33px;
-  height: 33px;
-  color: var(--primary);
-}
-.student .wordmark svg + svg {
-  position: absolute;
-  left: 18px;
-  top: 15px;
-  width: 14px;
-  height: 14px;
-  stroke-width: 3;
+  padding: 0 8px;
 }
 .student .mobile {
   display: none;
@@ -744,9 +727,6 @@
   }
   .student .bars {
     height: 140px;
-  }
-  .student .wordmark {
-    font-size: 18px;
   }
 }
 @media (max-width: 800px) {

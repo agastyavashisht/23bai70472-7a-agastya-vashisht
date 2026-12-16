@@ -1,3 +1,4 @@
+import { classAccess, scopedStore } from "../classAccess.js";
 import admin from "../firebase-admin.js";
 import { db } from "../firebase-admin.js";
 
@@ -5,7 +6,7 @@ import { db } from "../firebase-admin.js";
  * Verify Firebase ID token from Authorization header
  * Attaches decoded user + Firestore role to req.user
  */
-export async function verifyToken(req, res, next) {
+export async function identity(req, res, next) {
   const authHeader = req.headers.authorization;
 
   if (!authHeader?.startsWith("Bearer ")) {
@@ -21,20 +22,26 @@ export async function verifyToken(req, res, next) {
     const userDoc = await db.collection("users").doc(decoded.uid).get();
     const userData = userDoc.data();
 
+    const email = decoded.email?.trim().toLowerCase();
     if (
       !decoded.email_verified ||
-      userData?.approved !== true ||
-      !["student", "teacher", "admin"].includes(userData.role) ||
-      ["admin@quiz.com", "teacher@quiz.com", "student@quiz.com"].includes(decoded.email?.toLowerCase())
+      !email ||
+      userData?.suspended === true ||
+      ["admin@quiz.com", "teacher@quiz.com", "student@quiz.com"].includes(email)
     )
-      return res.status(403).json({ error: "A verified, approved account is required." });
+      return res.status(403).json({ error: "Sign in with a verified email." });
+    const legacy =
+      userData?.approved === true &&
+      ["admin", "teacher", "student"].includes(userData.role)
+        ? userData.role
+        : null;
     req.user = {
       uid: decoded.uid,
-      email: decoded.email,
-      role: userData?.role || "student",
-      approved: userData?.approved || false,
+      email,
+      name: decoded.name || userData?.name || "",
+      legacy,
+      platform: legacy === "admin",
     };
-
     next();
   } catch (err) {
     return res.status(401).json({ error: "Invalid token" });
@@ -62,4 +69,33 @@ export function requireStudent(req, res, next) {
     return res.status(403).json({ error: "Account not approved yet" });
   }
   next();
+}
+
+export function verifyToken(req, res, next) {
+  if (
+    Object.values(req.params).some(
+      (id) => !id || id.includes("/") || id === ".." || id === ".",
+    )
+  )
+    return res.status(400).json({ error: "Invalid identifier." });
+  return identity(req, res, async () => {
+    try {
+      const cid = req.get("X-Classroom");
+      req.db = db;
+      if (cid) {
+        const a = await classAccess(db, cid, req.user);
+        req.db = scopedStore(db, a.room);
+        req.user = { ...req.user, role: a.role, approved: true, cid };
+      } else {
+        if (!req.user.legacy)
+          return res.status(403).json({ error: "Choose a classroom first." });
+        req.user = { ...req.user, role: req.user.legacy, approved: true };
+      }
+      next();
+    } catch (err) {
+      res.status(err.status || 503).json({
+        error: err.status ? err.message : "Cannot check class membership.",
+      });
+    }
+  });
 }

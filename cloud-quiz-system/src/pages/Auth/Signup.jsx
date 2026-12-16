@@ -1,9 +1,14 @@
 import AuthLayout, { Field } from "../../components/CloudGuide";
 import { FiArrowRight, FiUsers, FiBookOpen } from "react-icons/fi";
 import { useState, useContext } from "react";
-import { createUserWithEmailAndPassword, sendEmailVerification, signOut } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
-import { auth, db } from "../../firebase/firebase";
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signOut,
+  updateProfile,
+} from "firebase/auth";
+
+import { auth } from "../../firebase/firebase";
 import { useNavigate } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
 import { isRetiredAccount } from "./retiredAccounts";
@@ -22,14 +27,18 @@ export default function Signup() {
   const { success, error, warning } = useContext(ToastContext);
 
   const pwLen = password.length;
-  const pwStrength = pwLen === 0 ? 0 : pwLen < 6 ? 1 : pwLen < 10 ? 2 : pwLen < 14 ? 3 : 4;
+  const pwStrength =
+    pwLen === 0 ? 0 : pwLen < 6 ? 1 : pwLen < 10 ? 2 : pwLen < 14 ? 3 : 4;
   const pwColor = ["", "#ef4444", "#f59e0b", "#3b82f6", "#10b981"][pwStrength];
   const pwLabel = ["", "Too short", "Weak", "Good", "Strong"][pwStrength];
 
   const handleSignup = async (e) => {
     e.preventDefault();
     if (isRetiredAccount(email)) {
-      warning("This demo address is retired. Use an email you can verify.", 5000);
+      warning(
+        "This demo address is retired. Use an email you can verify.",
+        5000,
+      );
       return;
     }
     if (password.length < 6) {
@@ -42,22 +51,27 @@ export default function Signup() {
     }
     setLoading(true);
     try {
-      const userCred = await createUserWithEmailAndPassword(auth, email, password);
-      await setDoc(doc(db, "users", userCred.user.uid), {
-        email: userCred.user.email,
-        name: name.trim(),
-        role,
-        approved: false,
-        emailVerified: false,
-        createdAt: Date.now(),
-      });
+      const userCred = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password,
+      );
+      await updateProfile(userCred.user, { displayName: name.trim() });
+      try {
+        sessionStorage.setItem("cq:intent:" + userCred.user.uid, role);
+      } catch {
+        // Private browsing may disable storage. Signup can continue anyway.
+      }
       setCreatedUser(userCred.user);
       setStep(2);
       try {
         await sendEmailVerification(userCred.user);
         success("Verification email sent.");
       } catch {
-        warning("Your profile was saved. Use Resend verification email to try again.", 6000);
+        warning(
+          "Your profile was saved. Use Resend verification email to try again.",
+          6000,
+        );
       }
     } catch (err) {
       if (err.code === "auth/email-already-in-use")
@@ -92,10 +106,7 @@ export default function Signup() {
   if (step === 2)
     return (
       <AuthLayout signup verified title="Check your email" subtitle={email}>
-        <p>
-          Open the verification link we sent you. You can sign in once an administrator approves your
-          account.
-        </p>
+        <p>Verify your email, then sign in to join or create a classroom.</p>
         <button
           className="cq-primary"
           onClick={async () => {
@@ -105,7 +116,11 @@ export default function Signup() {
         >
           Go to sign in <FiArrowRight />
         </button>
-        <button className="cq-outline" onClick={handleResend} disabled={resending}>
+        <button
+          className="cq-outline"
+          onClick={handleResend}
+          disabled={resending}
+        >
           {resending ? "Sending…" : "Resend verification email"}
         </button>
         <button onClick={handleCancel}>Use a different email</button>
@@ -113,13 +128,23 @@ export default function Signup() {
     );
 
   return (
-    <AuthLayout signup title="Create your account" subtitle="Choose how you’ll use CloudQuiz">
+    <AuthLayout
+      signup
+      title="Create your account"
+      subtitle="Choose how you’ll use EdCue"
+    >
       <div className="cq-roles">
-        <button aria-pressed={role === "student"} onClick={() => setRole("student")}>
+        <button
+          aria-pressed={role === "student"}
+          onClick={() => setRole("student")}
+        >
           <FiBookOpen />
           Student
         </button>
-        <button aria-pressed={role === "teacher"} onClick={() => setRole("teacher")}>
+        <button
+          aria-pressed={role === "teacher"}
+          onClick={() => setRole("teacher")}
+        >
           <FiUsers />
           Teacher
         </button>
@@ -151,7 +176,12 @@ export default function Signup() {
         {password && (
           <div className="cq-strength">
             {[1, 2, 3, 4].map((i) => (
-              <span key={i} style={{ background: i <= pwStrength ? pwColor : "var(--line)" }} />
+              <span
+                key={i}
+                style={{
+                  background: i <= pwStrength ? pwColor : "var(--line)",
+                }}
+              />
             ))}
             {pwLabel}
           </div>
@@ -169,9 +199,12 @@ export default function Signup() {
           <FiArrowRight />
         </button>
       </form>
-      <p className="cq-note">Email verification and admin approval required.</p>
       <p className="cq-note">
-        Already registered? <button onClick={() => navigate("/")}>Sign in</button>
+        Free for everyone. Verify your email to get started.
+      </p>
+      <p className="cq-note">
+        Already registered?{" "}
+        <button onClick={() => navigate("/")}>Sign in</button>
       </p>
     </AuthLayout>
   );

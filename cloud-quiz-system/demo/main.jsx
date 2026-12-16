@@ -1,6 +1,16 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useMemo } from "react";
-import { HashRouter, Routes, Route, Link, useLocation, Navigate } from "react-router-dom";
+import "../src/edcueIcon";
+import EdCue from "../src/components/EdCue";
+import { useEffect, useMemo, useState } from "react";
+import {
+  HashRouter,
+  Routes,
+  Route,
+  Link,
+  useLocation,
+  useNavigate,
+  Navigate,
+} from "react-router-dom";
 import { ToastProvider } from "../src/context/ToastProvider";
 import "../src/styles/global.css";
 import Admin from "../src/pages/Admin/AdminDashboard";
@@ -13,58 +23,122 @@ import Subject from "../src/pages/Student/SubjectDetail";
 import Exam from "../src/pages/Student/QuizAttempt";
 import Result from "../src/pages/Student/Result";
 import { auth, AuthContext, users } from "./store";
+import WorkspacePreview from "./WorkspacePreview";
+import PreviewLogin from "./PreviewLogin";
+import { demoEntry, routeMatches } from "./entry";
+import { returnToHub, getOpenRoom, prepareCollege } from "./previewData";
 export function Practice() {
   const { pathname } = useLocation();
-  const key = pathname.startsWith("/teacher") ? "teacher" : pathname === "/admin" ? "admin" : "student";
-  const user = users.find((u) => u.id === key);
+  const navigate = useNavigate();
+  // Hosted demo links already came from a role button on the live sign-in page.
+  const [account, select] = useState(() =>
+    location.protocol !== "file:" &&
+    /^\/(student|teacher|admin)$/.test(pathname)
+      ? pathname.slice(1)
+      : null,
+  );
+  function enter(id) {
+    select(id);
+    navigate("/workspaces", { replace: true });
+  }
+  function leave() {
+    returnToHub();
+    select(null);
+    navigate("/", { replace: true });
+  }
+  if (pathname === "/tour") return <CollegeEntry enter={enter} leave={leave} />;
+  const entry = demoEntry(pathname, account);
+  if (entry === "login" || entry === "signup")
+    return (
+      <PreviewLogin
+        key={pathname}
+        signup={pathname === "/signup"}
+        enter={enter}
+        onTry={() => navigate("/tour")}
+      />
+    );
+  if (entry === "redirect") return <Navigate replace to="/" />;
+  if (entry === "workspaces")
+    return <WorkspacePreview who={account} select={select} leave={leave} />;
+  if (!routeMatches(pathname, account, getOpenRoom()))
+    return <Navigate replace to="/workspaces" />;
+  return <Dashboard account={account} select={select} leave={leave} />;
+}
+function CollegeEntry({ enter, leave }) {
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    prepareCollege()
+      .then(() => {
+        if (active) enter("owner");
+      })
+      .catch(() => {
+        if (active) setError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [enter]);
+  return (
+    <main className="tourLoading">
+      <EdCue />
+      <p role="status">
+        {error
+          ? "Unable to open the sample college. Reload to retry."
+          : "Opening Westbridge College…"}
+      </p>
+      {error && <button onClick={leave}>Back to sign in</button>}
+    </main>
+  );
+}
+function Dashboard({ account, select, leave }) {
+  const navigate = useNavigate();
+  const room = getOpenRoom();
+  const key = room?.role || account;
   const currentUser = useMemo(() => {
-    const profile = user || { name: key, role: key, id: key, email: key + "@example.edu" };
-    return { ...profile, uid: key, displayName: profile.name };
-  }, [user, key]);
+    if (room) return room.profile;
+    const profile = users.find((p) => p.id === account);
+    return { ...profile, uid: account, displayName: profile.name };
+  }, [room, account]);
   useEffect(() => {
     auth.currentUser = currentUser;
   }, [currentUser]);
   return (
-    <AuthContext.Provider value={{ currentUser, role: key, profile: currentUser, approved: true }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexWrap: "wrap",
-          gap: "8px 17px",
-          background: "#163f36",
-          color: "white",
-          font: "13px system-ui",
-          padding: "11px",
-        }}
-      >
-        <b>Practice workspace</b>
-        <span>Sample data and AI responses · Reload to reset</span>
-        <nav aria-label="Practice roles" style={{ display: "flex", gap: "17px", alignItems: "center" }}>
-          {["student", "teacher", "admin"].map((k) => (
-            <Link
-              key={k}
-              to={"/" + k}
-              aria-current={k === key ? "true" : undefined}
-              style={{
-                color: "white",
-                textTransform: "capitalize",
-                fontWeight: k === key ? 700 : 400,
-                textDecoration: k === key ? "underline" : "none",
-              }}
-            >
-              {k}
-            </Link>
-          ))}
-          {location.protocol !== "file:" && (
-            <a style={{ color: "white" }} href="/">
-              Exit demo
-            </a>
-          )}
-        </nav>
+    <AuthContext.Provider
+      value={{ currentUser, role: key, profile: currentUser, approved: true }}
+    >
+      <div className="ws-demo">
+        <b>{getOpenRoom()?.name || "Sample dashboard"}</b>
+        <span>
+          {currentUser.name} ·{" "}
+          {account === "owner" && room?.role === "teacher"
+            ? "Teaching as institute owner"
+            : key}
+        </span>
+        <Link to="/workspaces" onClick={returnToHub}>
+          {account === "owner" && room ? "Back to institution" : "Workspaces"}
+        </Link>
+        {!getOpenRoom() && (
+          <select
+            aria-label="View dashboard as"
+            value={key}
+            onChange={(e) => {
+              select(e.target.value);
+              navigate("/" + e.target.value);
+            }}
+          >
+            <option value="student">Student</option>
+            <option value="teacher">Teacher</option>
+            <option value="admin">Platform admin</option>
+          </select>
+        )}
+        {location.protocol === "file:" ? (
+          <button onClick={leave}>Exit preview</button>
+        ) : (
+          <a href="/">Exit preview</a>
+        )}
       </div>
-      <ToastProvider key={key}>
+      <ToastProvider key={account + ":" + (room?.id || key)}>
         <Routes>
           <Route path="/admin" element={<Admin />} />
           <Route path="/teacher" element={<Teacher />} />

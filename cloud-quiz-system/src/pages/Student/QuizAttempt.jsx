@@ -1,5 +1,5 @@
 import { useCallback, useEffectEvent, useEffect, useState, useContext, useRef } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { examRequest } from "../../services/api";
 import { AuthContext } from "../../context/AuthContext";
 import { ToastContext } from "../../context/ToastContext";
@@ -21,6 +21,8 @@ export default function QuizAttempt() {
   return <Attempt key={quizId} quizId={quizId} />;
 }
 function Attempt({ quizId }) {
+  const [params] = useSearchParams();
+  const resumeId = params.get("resume");
   const navigate = useNavigate();
   const { currentUser } = useContext(AuthContext);
   const { error, warning } = useContext(ToastContext);
@@ -66,7 +68,12 @@ function Attempt({ quizId }) {
 
   const [issue, setIssue] = useState("");
   const [sync, setSync] = useState("Saved");
-  const sessionKey = "cq:exam:" + currentUser.uid + ":" + quizId;
+  const [conflict, setConflict] = useState(false);
+  // Even duplicated tabs with copied sessionStorage must get separate identities.
+  const [writer] = useState(() => crypto.randomUUID());
+  const lastAnswers = useRef(null);
+  const classPrefix = window.location.pathname.match(/^\/c\/([^/]+)\//)?.[1];
+  const sessionKey = "cq:exam:" + currentUser.uid + ":" + (classPrefix ? classPrefix + ":" : "") + quizId;
   const revision = useRef(0);
   const active = useRef(true);
   const end = useRef(0);
@@ -90,7 +97,7 @@ function Attempt({ quizId }) {
         const data = await examRequest(
           quizId,
           "start",
-          practice ? {} : { id: sessionStorage.getItem(sessionKey) },
+          resumeId ? {id: resumeId} : practice ? {} : { id: sessionStorage.getItem(sessionKey) },
         );
         if (!live) return;
         if (data.resultId) {
@@ -100,7 +107,8 @@ function Attempt({ quizId }) {
         if (!practice) sessionStorage.setItem(sessionKey, data.id);
         revision.current = data.revision;
         const p = data.progress;
-        setAnswers(p.answers || {});
+        lastAnswers.current = p.answers || {};
+        setAnswers(lastAnswers.current);
         setIndex(p.index || 0);
         setConfidence(p.confidence || {});
         setReportedQuestions(p.reportedQuestions || {});
@@ -127,11 +135,13 @@ function Attempt({ quizId }) {
       active.current = false;
       clearTimeout(saveTimer.current);
     };
-  }, [quizId, currentUser.uid, sessionKey, result]);
+  }, [quizId, currentUser.uid, sessionKey, result, resumeId]);
 
   const payload = useCallback(() => {
     return {
       id: quizInfo.id,
+      writer,
+      baseRevision: quizInfo.revision,
       revision: ++revision.current,
       answers,
       marked,
@@ -145,6 +155,7 @@ function Attempt({ quizId }) {
     };
   }, [
     quizInfo,
+    writer,
     answers,
     marked,
     index,
@@ -156,7 +167,9 @@ function Attempt({ quizId }) {
     aiMonitoringActive,
   ]);
   useEffect(() => {
-    if (!quizInfo || submittingRef.current || submitFailed) return;
+    if (!quizInfo || submittingRef.current || submitFailed || conflict) return;
+    const answerChanged = answers !== lastAnswers.current;
+    lastAnswers.current = answers;
     const draft = payload();
     const encoded = JSON.stringify({ ...draft, revision: 0 });
     if (encoded === lastSent.current) {
@@ -177,15 +190,21 @@ function Attempt({ quizId }) {
           result(response.resultId);
           return;
         }
-        if (draft.revision !== revision.current) return;
+        if (!active.current || draft.revision !== revision.current) return;
         if (response.revision !== draft.revision) {
-          setSync("Newer answers in another tab. Reload to resume.");
+          setConflict(true);
+          setSync("Not saved");
           return;
         }
         lastSent.current = encoded;
         setSync("Saved");
       } catch (e) {
         if (active.current && !submittingRef.current && draft.revision === revision.current) {
+          if (e.status === 409) {
+            setConflict(true);
+            setSync("Not saved");
+            return;
+          }
           if (e.status >= 400 && e.status < 500 && e.status !== 429) {
             setSync(e.message);
             return;
@@ -195,8 +214,8 @@ function Attempt({ quizId }) {
         }
       }
     }
-    // The practice store is in memory. Save before a quick role switch can discard the answer.
-    if (practice) save();
+    // Send choices and clears immediately. Coalesce notes and navigation updates.
+    if (practice || answerChanged) save();
     else saveTimer.current = setTimeout(save, 220);
     return () => clearTimeout(saveTimer.current);
   }, [
@@ -211,10 +230,22 @@ function Attempt({ quizId }) {
     aiDetections,
     aiMonitoringActive,
     submitFailed,
+    conflict,
     payload,
     quizId,
     result,
   ]);
+
+  useEffect(() => {
+    if (practice || (sync === "Saved" && !submitting && !submitFailed)) return;
+    function warnOnExit(event) {
+      if (!active.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warnOnExit);
+    return () => window.removeEventListener("beforeunload", warnOnExit);
+  }, [sync, submitting, submitFailed]);
 
   useEffect(() => {
     if (!quizInfo) return;
@@ -234,7 +265,7 @@ function Attempt({ quizId }) {
   }, [timeLeft, quizInfo, activityCount]);
   const autoSubmit = useEffectEvent(() => handleSubmit());
   async function handleSubmit() {
-    if (!active.current || submittingRef.current || !quizInfo) return;
+    if (!active.current || submittingRef.current || !quizInfo || conflict) return;
     submittingRef.current = true;
     clearTimeout(saveTimer.current);
     setSubmitting(true);
@@ -246,6 +277,13 @@ function Attempt({ quizId }) {
     } catch (e) {
       if (!active.current) return;
       submittingRef.current = false;
+      if (e.status === 409) {
+        setConflict(true);
+        setSync("Not saved");
+        setSubmitting(false);
+        setSubmitFailed(false);
+        return;
+      }
       if (e.status === 413) {
         setVideoReady(false);
         setAiMonitoringActive(false);
@@ -259,7 +297,7 @@ function Attempt({ quizId }) {
     }
   }
   // A single video element stays mounted across questions and the review screen.
-  const locked = submitFailed || submitting || timeLeft <= 0 || activityCount >= 10;
+  const locked = conflict || submitFailed || submitting || timeLeft <= 0 || activityCount >= 10;
   const showReview = review && !locked;
   useEffect(() => {
     if (!quizInfo) return;
@@ -325,6 +363,16 @@ function Attempt({ quizId }) {
     try {
       const faces = await detectFaces(video);
       if (cancelled() || !active.current || submittingRef.current) return;
+      if (!Array.isArray(faces)) {
+        previousAnalysis.current = {};
+        setAiMonitoringActive(false);
+        setModelFailed(true);
+        setMonitoringState({});
+        setRecentDetection(null);
+        return; // Keep the preview running and retry on the next frame check.
+      }
+      setModelFailed(false);
+      setAiMonitoringActive(true);
       const analysis = analyzeSuspiciousActivity(faces, previousAnalysis.current);
       previousAnalysis.current = analysis;
 
@@ -360,7 +408,7 @@ function Attempt({ quizId }) {
 
   /* ================= TAB + COPY DETECTION ================= */
   useEffect(() => {
-    if (!quizInfo || practice) return;
+    if (!quizInfo || practice || locked) return;
     let lastLeave = 0;
     function handleBlur() {
       const now = Date.now();
@@ -389,7 +437,7 @@ function Attempt({ quizId }) {
       document.removeEventListener("copy", handleCopy);
       document.removeEventListener("contextmenu", handleRightClick);
     };
-  }, [quizInfo]);
+  }, [quizInfo, locked]);
 
   if (loading)
     return (
@@ -478,6 +526,18 @@ function Attempt({ quizId }) {
       </header>
       <main className="examarea">
         <div>
+          {conflict && (
+            <div className="warn" role="alert">
+              Another tab changed this exam. Your latest edits here were not saved.
+              Check your choices before reloading. Reloading replaces them with the saved answers.{" "}
+              <button onClick={() => window.location.reload()}>Reload saved answers</button>
+            </div>
+          )}
+          {modelFailed && !locked && !cameraError && (
+            <p role="status" className="warn">
+              Monitoring unavailable. This technical issue does not count as an activity alert.
+            </p>
+          )}
           {cameraError && !locked && (
             <p role="alert" className="warn">
               {cameraError}
@@ -559,6 +619,7 @@ function Attempt({ quizId }) {
                 <label>
                   Confidence{" "}
                   <select
+                    disabled={answers[q.id] === undefined}
                     value={confidence[q.id] || ""}
                     onChange={(e) => setConfidence({ ...confidence, [q.id]: e.target.value })}
                   >
@@ -569,7 +630,10 @@ function Attempt({ quizId }) {
                 </label>
                 <button
                   disabled={answers[q.id] === undefined}
-                  onClick={() => setAnswers({ ...answers, [q.id]: undefined })}
+                  onClick={() => {
+                    setAnswers({ ...answers, [q.id]: undefined });
+                    setConfidence({ ...confidence, [q.id]: undefined });
+                  }}
                 >
                   Clear answer
                 </button>

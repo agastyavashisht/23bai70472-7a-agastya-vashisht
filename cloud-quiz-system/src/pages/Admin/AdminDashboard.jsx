@@ -77,7 +77,7 @@ function AdminShortcut({ ask, busy }) {
       title: enabled ? "Remove the admin shortcut?" : "Use admin as your sign-in ID?",
       detail: enabled
         ? "This browser will forget your email. You can still sign in with Google or your full email address."
-        : "On this browser, type admin and your CloudQuiz password to sign in. Your email stays saved here after sign-out. Only enable this on a private device." +
+        : "On this browser, type admin and your EdCue password to sign in. Your email stays saved here after sign-out. Only enable this on a private device." +
           (saved ? " This will replace the current shortcut." : ""),
       label: enabled ? "Remove shortcut" : "Enable shortcut",
       message: enabled ? "Shortcut removed." : "Use admin as your sign-in ID on this browser.",

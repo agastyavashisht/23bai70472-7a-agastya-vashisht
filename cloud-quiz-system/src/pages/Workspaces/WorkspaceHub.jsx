@@ -1,0 +1,1540 @@
+import {
+  CollegeClasses,
+  ClassFilters,
+  EnrollmentSettings,
+  Activity,
+} from "./Institution";
+import { createElement, useEffect, useState, useRef } from "react";
+import {
+  FiPlus,
+  FiArrowRight,
+  FiCopy,
+  FiBookOpen,
+  FiUsers,
+  FiLayers,
+  FiHome,
+  FiSun,
+  FiMoon,
+  FiLogOut,
+  FiCheck,
+  FiRefreshCw,
+  FiDownload,
+  FiTrash2,
+  FiRotateCcw,
+  FiX,
+} from "react-icons/fi";
+import { inspectRoster, rosterView, rosterExport, exportCSV } from "./roster";
+import { useStudentTheme } from "../Student/workspaceTools";
+import "../../styles/hub.css";
+import { recentClass, rememberClass } from "./recentClass";
+import { initialWorkspace, leadName } from "./directory.js";
+import ExamOverview from "./ExamOverview";
+import EdCue from "../../components/EdCue";
+
+const totalLabel = (n, noun, plural = noun + "s") =>
+  n + " " + (n === 1 ? noun : plural);
+const date = (n) =>
+  new Date(n).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+const link = (code) =>
+  import.meta.env.MODE === "demo"
+    ? code
+    : location.origin + "/workspaces#" + code;
+function Copy({
+  value,
+  label = import.meta.env.MODE === "demo" ? "Copy code" : "Copy link",
+}) {
+  const [copied, set] = useState(false),
+    [fallback, show] = useState(false);
+  return (
+    <>
+      {fallback && (
+        <input
+          aria-label="Invitation link"
+          readOnly
+          onFocus={(e) => e.target.select()}
+          value={value}
+        />
+      )}
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            set(true);
+            setTimeout(() => set(false), 1800);
+          } catch {
+            show(true);
+          }
+        }}
+      >
+        {copied ? <FiCheck /> : <FiCopy />}
+        {copied ? "Copied" : label}
+      </button>
+    </>
+  );
+}
+
+export default function WorkspaceHub({
+  request,
+  accountId,
+  recentStorage,
+  email,
+  leave,
+  open: enterRoom,
+  invitation = "",
+  onJoined,
+  legacy,
+  preview = false,
+  sampleDashboard,
+}) {
+  const [dark, toggle] = useStudentTheme();
+  const [teacherFirst, preferTeaching] = useState(false);
+  const [data, set] = useState(null),
+    [busy, wait] = useState(false),
+    [error, fail] = useState(""),
+    [status, say] = useState("");
+  const [selected, pick] = useState(""),
+    [cid, choose] = useState(""),
+    [tab, view] = useState("classes");
+  const [code, enter] = useState(invitation),
+    [invite, confirmInvite] = useState(null);
+  const [panel, show] = useState(invitation ? "join" : "");
+  const lock = useRef(false);
+  const dialog = useRef(null);
+  const space = data?.spaces.find((s) => s.id === selected);
+  const recent = recentClass(data?.spaces, accountId, recentStorage);
+  function open(room, path) {
+    try {
+      enterRoom(room, path);
+      rememberClass(accountId, room.id, recentStorage);
+    } catch (e) {
+      fail(e.message);
+    }
+  }
+  const room = space?.rooms.find((r) => r.id === cid);
+  const owner = space?.role === "owner",
+    teach = owner || space?.role === "teacher";
+  const staff = space?.staff || [];
+  const platform = selected === "platform";
+  const [confirmation, ask] = useState(null);
+  const [typedName, typeName] = useState("");
+  const trash = data?.trash || [];
+  const inTrash = selected === "trash";
+  function select(id, roomId = "") {
+    pick(id);
+    choose(roomId);
+    view("classes");
+    show("");
+    fail("");
+    say("");
+  }
+  function close() {
+    show("");
+    confirmInvite(null);
+    fail("");
+    ask(null);
+  }
+  function clearInvite() {
+    enter("");
+    onJoined?.();
+  }
+  useEffect(() => {
+    let mounted = true;
+    request({ action: "home" })
+      .then((result) => {
+        if (!mounted) return;
+        set(result);
+        pick(
+          initialWorkspace(
+            result,
+            recentClass(result.spaces, accountId, recentStorage),
+            invitation,
+          ),
+        );
+        if (!invitation && !result.spaces.length && !preview) {
+          try {
+            const key = "cq:intent:" + accountId;
+            preferTeaching(sessionStorage.getItem(key) === "teacher");
+            sessionStorage.removeItem(key);
+          } catch {
+            // The choices also work in browsers without storage.
+          }
+        }
+      })
+      .catch((e) => {
+        if (mounted) fail(e.message);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [request, invitation, preview, accountId, recentStorage]);
+  useEffect(() => {
+    if (panel) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [panel]);
+  async function act(action, extra = {}, message = "Changes saved") {
+    if (lock.current) return;
+    lock.current = true;
+    wait(true);
+    fail("");
+    say("");
+    try {
+      const out = await request({
+        action,
+        wid: space?.id,
+        cid: room?.id,
+        ...extra,
+      });
+      if (action === "preview") {
+        confirmInvite(out);
+        return;
+      }
+      if (action === "join") clearInvite();
+      close();
+      const refreshed =
+        action === "home" ? out : await request({ action: "home" });
+      set(refreshed);
+      if (action === "deleteWorkspace" || action === "deleteClass")
+        select("trash");
+      else if (out.wid) select(out.wid, out.cid);
+      else if (space && !refreshed.spaces.some((s) => s.id === space.id))
+        select("");
+      else if (
+        room &&
+        !refreshed.spaces
+          .find((s) => s.id === space.id)
+          ?.rooms.some((r) => r.id === room.id)
+      )
+        select(space.id);
+      say(message);
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+      lock.current = false;
+    }
+  }
+  function confirm(title, detail, action, args, name) {
+    typeName("");
+    fail("");
+    ask({ title, detail, action, args, name });
+    show("confirm");
+  }
+  const title = {
+    personal: "Create a teaching workspace",
+    institute: "Set up an institution",
+    join: "Join with an invitation",
+    class: "Create a class",
+    invite: "Invite a teacher",
+    roster: "Add to exam roster",
+    transfer: "Reassign class",
+    notice: "Class announcement",
+    confirm: confirmation?.title,
+  }[panel];
+  function submit(e) {
+    e.preventDefault();
+    const form = Object.fromEntries(new FormData(e.currentTarget));
+    if (panel === "confirm") {
+      const { action, args, name } = confirmation;
+      if (name && typedName !== name) return;
+      return act(
+        action,
+        name ? { ...args, confirmName: typedName } : args,
+        {
+          deleteWorkspace: "Workspace moved to Trash",
+          deleteClass: "Class moved to Trash",
+          restoreWorkspace:
+            "Workspace restored. Previous invitations remain closed.",
+          restoreClass: "Class restored. Use New code to reopen enrollment.",
+        }[action],
+      );
+    }
+    if (panel === "join")
+      return act(invite ? "join" : "preview", { code }, "Invitation accepted");
+    if (["personal", "institute"].includes(panel))
+      return act(
+        "create",
+        { ...form, kind: panel },
+        panel === "personal"
+          ? "Your workspace is ready"
+          : "Request submitted for verification",
+      );
+    return act(
+      panel,
+      form,
+      {
+        invite: preview
+          ? "Invitation ready. Copy the private code below."
+          : "Invitation ready. Copy the private link below.",
+        class: "Class created",
+        notice: "Announcement posted",
+      }[panel],
+    );
+  }
+  const joinButton = (
+    <button type="button" onClick={() => show("join")}>
+      <FiPlus />
+      Join with code
+    </button>
+  );
+  const warning = error && (
+    <div role="alert" className="hubError">
+      {error}
+    </div>
+  );
+  const ownerTools = owner && space.kind === "institute";
+  return (
+    <div className={"hub" + (dark ? " dim" : "")}>
+      <header>
+        <div>
+          <button
+            className="brand"
+            aria-label="EdCue home"
+            onClick={() => select("")}
+          >
+            <EdCue />
+          </button>
+          <div className="actions">
+            <span className="who">{email}</span>
+            <button
+              title="Refresh"
+              aria-label="Refresh"
+              onClick={() => act("home", {}, "Up to date")}
+            >
+              <FiRefreshCw />
+            </button>
+            <button
+              aria-label={dark ? "Light mode" : "Dark mode"}
+              onClick={toggle}
+            >
+              {dark ? <FiSun /> : <FiMoon />}
+            </button>
+            <button onClick={leave}>
+              <FiLogOut />
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+      <div className="hubGrid">
+        <nav aria-label="Workspaces">
+          <button
+            className={!selected ? "selected" : ""}
+            onClick={() => select("")}
+          >
+            <FiHome />
+            {data?.spaces.length ? "Home" : "Get started"}
+          </button>
+          <small>Workspaces</small>
+          {data?.spaces.map((s) => (
+            <button
+              key={s.id}
+              className={selected === s.id ? "selected" : ""}
+              onClick={() => select(s.id)}
+            >
+              <span className="monogram">{s.name[0].toUpperCase()}</span>
+              {s.name}
+            </button>
+          ))}
+          {(inTrash ||
+            trash.length > 0 ||
+            data?.spaces.some((s) =>
+              ["owner", "teacher"].includes(s.role),
+            )) && (
+            <button
+              className={inTrash ? "selected" : ""}
+              onClick={() => select("trash")}
+            >
+              <FiTrash2 /> Trash{trash.length > 0 ? " · " + trash.length : ""}
+            </button>
+          )}
+          {data?.platform && (
+            <button
+              className={platform ? "selected" : ""}
+              onClick={() => select("platform")}
+            >
+              <FiLayers />
+              Platform admin
+            </button>
+          )}
+          {(data?.legacy || legacy) && !preview && (
+            <a href={"/" + (data?.legacy || legacy)}>
+              <FiBookOpen />
+              Original dashboard
+            </a>
+          )}
+          {preview &&
+            sampleDashboard &&
+            data &&
+            (sampleDashboard === "admin" || !data.spaces.length) && (
+              <a href={"#/" + sampleDashboard}>
+                <FiBookOpen />
+                Original {sampleDashboard} dashboard
+              </a>
+            )}
+        </nav>
+        <main aria-busy={busy}>
+          {status && (
+            <div className="hubStatus" role="status">
+              {status}
+              <button onClick={() => say("")} aria-label="Dismiss">
+                <FiX />
+              </button>
+            </div>
+          )}
+          {!panel && warning}
+          {!data && (
+            <p>
+              {error ? "Refresh to try again." : "Loading your workspaces…"}
+            </p>
+          )}
+          {data && !selected && (
+            <>
+              <small>EdCue</small>
+              <h1>
+                {recent || data.legacy
+                  ? "Welcome back"
+                  : "Where would you like to start?"}
+              </h1>
+              {recent && (
+                <section className="hubResume">
+                  <div>
+                    <small>Last opened · {recent.space.name}</small>
+                    <h2>{recent.room.name}</h2>
+                    <p>
+                      {recent.room.role === "teacher" ? "Teacher" : "Student"}
+                    </p>
+                  </div>
+                  <button
+                    className="mainAction"
+                    onClick={() => open(recent.room)}
+                  >
+                    Continue to class <FiArrowRight />
+                  </button>
+                </section>
+              )}
+              {!recent && data.legacy && !preview && (
+                <a className="mainAction" href={"/" + data.legacy}>
+                  Open {data.legacy} dashboard <FiArrowRight />
+                </a>
+              )}
+              <p>
+                Use one account for your classes and institutions. You can
+                switch anytime.
+              </p>
+              <div className="hubList choices">
+                {[
+                  [
+                    "join",
+                    FiBookOpen,
+                    "Join a class",
+                    "Enter a class code or accept a teacher invitation.",
+                  ],
+                  [
+                    "personal",
+                    FiPlus,
+                    "Teach independently",
+                    "Create a private workspace and invite your first class.",
+                  ],
+                  [
+                    "institute",
+                    FiLayers,
+                    "Set up an institution",
+                    "Manage teachers, departments and class rosters.",
+                  ],
+                ]
+                  .sort(([a], [b]) =>
+                    teacherFirst
+                      ? Number(b === "personal") - Number(a === "personal")
+                      : 0,
+                  )
+                  .map(([key, Icon, name, text]) => (
+                    <button key={key} onClick={() => show(key)}>
+                      <i>{createElement(Icon)}</i>
+                      <span>
+                        <b>{name}</b>
+                        <p>{text}</p>
+                      </span>
+                      <FiArrowRight />
+                    </button>
+                  ))}
+              </div>
+              {data.platform && (
+                <button onClick={() => select("platform")}>
+                  Review institutions <FiArrowRight />
+                </button>
+              )}
+            </>
+          )}
+          {inTrash && (
+            <Trash
+              items={trash}
+              confirm={confirm}
+              select={select}
+              busy={busy}
+            />
+          )}
+          {platform && data?.platform && (
+            <>
+              <small>Platform admin</small>
+              <h1>Institutions</h1>
+              <p>
+                Verify each representative independently before activating their
+                workspace. Individual teachers can start without approval.
+              </p>
+              <div className="hubStats">
+                <span>
+                  <b>{data.platform.length}</b>Workspaces
+                </span>
+                <span>
+                  <b>
+                    {data.platform.filter((s) => s.state === "pending").length}
+                  </b>
+                  Awaiting review
+                </span>
+                <span>
+                  <b>
+                    {data.platform.filter((s) => s.kind === "personal").length}
+                  </b>
+                  Personal
+                </span>
+              </div>
+              <div className="hubList">
+                {data.platform
+                  .filter((s) => s.kind === "institute")
+                  .map((s) => (
+                    <div className="hubRow" key={s.id}>
+                      <span>
+                        <b>{s.name}</b>
+                        <p>
+                          {s.email} · {s.state}
+                        </p>
+                      </span>
+                      <div className="actions">
+                        {s.canReview === false && (
+                          <p>
+                            A different platform admin must review your
+                            institution.
+                          </p>
+                        )}
+                        {s.canReview !== false && s.state !== "active" && (
+                          <button
+                            onClick={() =>
+                              confirm(
+                                "Activate institution?",
+                                s.email +
+                                  " will manage " +
+                                  s.name +
+                                  ". Confirm you verified their authority.",
+                                "review",
+                                { wid: s.id, state: "active" },
+                              )
+                            }
+                          >
+                            Activate
+                          </button>
+                        )}
+                        {s.canReview !== false &&
+                          ["active", "pending"].includes(s.state) && (
+                            <button
+                              onClick={() =>
+                                confirm(
+                                  s.state === "active"
+                                    ? "Suspend institution?"
+                                    : "Decline request?",
+                                  s.name +
+                                    " will be unavailable to all its members. Check for ongoing exams first.",
+                                  "review",
+                                  {
+                                    wid: s.id,
+                                    state:
+                                      s.state === "active"
+                                        ? "suspended"
+                                        : "declined",
+                                  },
+                                )
+                              }
+                            >
+                              {s.state === "active" ? "Suspend" : "Decline"}
+                            </button>
+                          )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+              {!data.platform.some((s) => s.kind === "institute") && (
+                <p>No institutional requests yet.</p>
+              )}
+            </>
+          )}
+          {space && (
+            <>
+              <div className="hubRow heading">
+                <span>
+                  <small>
+                    {space.role === "owner" && space.kind === "institute"
+                      ? "Institution admin"
+                      : (space.kind === "personal"
+                          ? "Personal workspace"
+                          : "Institution") +
+                        " · " +
+                        space.role}
+                  </small>
+                  <h1>{space.name}</h1>
+                </span>
+                <div className="actions">
+                  {owner && !room && space.state !== "suspended" && (
+                    <button
+                      className="danger"
+                      disabled={busy}
+                      onClick={() =>
+                        confirm(
+                          "Delete workspace?",
+                          "Members will lose access to this workspace and all its classes. You can restore it from Trash with rosters and results intact. All current invitations and class codes will stop working.",
+                          "deleteWorkspace",
+                          { wid: space.id },
+                          space.name,
+                        )
+                      }
+                    >
+                      <FiTrash2 /> Delete workspace
+                    </button>
+                  )}
+                  {joinButton}
+                  {teach && space.state === "active" && (
+                    <button
+                      className="mainAction"
+                      onClick={() => show("class")}
+                    >
+                      <FiPlus />
+                      New class
+                    </button>
+                  )}
+                </div>
+              </div>
+              {space.state !== "active" ? (
+                <section>
+                  <h2>
+                    {space.state === "pending"
+                      ? "Verification pending"
+                      : "Workspace " + space.state}
+                  </h2>
+                  <p>
+                    {space.state === "pending"
+                      ? "Your request is with the platform administrator. You can teach in a personal workspace while you wait."
+                      : "Contact the platform administrator for help."}
+                  </p>
+                  <button onClick={() => select("")}>Get started</button>
+                </section>
+              ) : (
+                <>
+                  <div className="hubTabs">
+                    {[
+                      ["classes", "Classes"],
+                      ["exams", "Exams"],
+                      ...(ownerTools ? [["staff", "Teachers"]] : []),
+                      ...(teach ? [["reports", "Reports"]] : []),
+                      ...(owner ? [["events", "Activity"]] : []),
+                      ...(ownerTools ? [["policy", "Enrollment"]] : []),
+                    ].map(([key, text]) => (
+                      <button
+                        key={key}
+                        aria-pressed={tab === key}
+                        onClick={() => {
+                          view(key);
+                          choose("");
+                        }}
+                      >
+                        {text}
+                      </button>
+                    ))}
+                  </div>
+                  {tab === "exams" && (
+                    <ExamOverview
+                      key={space.id}
+                      space={space}
+                      request={request}
+                      open={open}
+                      manage={(id) => select(space.id, id)}
+                      preview={preview}
+                    />
+                  )}
+                  {tab === "classes" && !room && (
+                    <>
+                      {!space.rooms.length && (
+                        <section className="zero">
+                          <FiBookOpen />
+                          <h2>
+                            {teach
+                              ? "Create your first class"
+                              : "No classes yet"}
+                          </h2>
+                          <p>
+                            {teach
+                              ? "Each class has its own quizzes, messages and gradebook."
+                              : "Ask your teacher for a class code."}
+                          </p>
+                          {teach ? (
+                            <button
+                              className="mainAction"
+                              onClick={() => show("class")}
+                            >
+                              Create class
+                            </button>
+                          ) : (
+                            joinButton
+                          )}
+                        </section>
+                      )}
+                      {ownerTools && space.rooms.length > 0 ? (
+                        <CollegeClasses
+                          key={space.id}
+                          space={space}
+                          manage={choose}
+                          open={open}
+                        />
+                      ) : (
+                        space.rooms.length > 0 && (
+                          <ClassFilters key={space.id} rooms={space.rooms}>
+                            {(visible) => (
+                              <div className="hubList">
+                                {visible.map((c) => (
+                                  <div className="hubRow" key={c.id}>
+                                    <span>
+                                      <b>{c.name}</b>
+                                      <p>
+                                        {c.department && c.department + " · "}
+                                        {c.role === "student"
+                                          ? c.eligible
+                                            ? "On the exam roster"
+                                            : "Practice access"
+                                          : totalLabel(
+                                              c.people.filter(
+                                                (p) => p.role === "student",
+                                              ).length,
+                                              "student",
+                                            ) +
+                                            " · " +
+                                            totalLabel(
+                                              c.quizzes,
+                                              "quiz",
+                                              "quizzes",
+                                            )}
+                                      </p>
+                                    </span>
+                                    <div className="actions">
+                                      {c.people && (
+                                        <button onClick={() => choose(c.id)}>
+                                          Manage
+                                        </button>
+                                      )}
+                                      {c.role && (
+                                        <button
+                                          className="mainAction"
+                                          onClick={() => open(c)}
+                                        >
+                                          Open class <FiArrowRight />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </ClassFilters>
+                        )
+                      )}
+                    </>
+                  )}
+                  {tab === "classes" && room && (
+                    <>
+                      <button className="textButton" onClick={() => choose("")}>
+                        ← All classes
+                      </button>
+                      <div className="hubRow">
+                        <span>
+                          <h2>{room.name}</h2>
+                          <p>
+                            {[
+                              room.department,
+                              room.people && "Lead teacher · " + leadName(room),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        </span>
+                        {room.role && (
+                          <button
+                            className="mainAction"
+                            onClick={() => open(room)}
+                          >
+                            {ownerTools && room.role === "teacher"
+                              ? "Teach class"
+                              : "Open class"}{" "}
+                            <FiArrowRight />
+                          </button>
+                        )}
+                      </div>
+                      {ownerTools && !room.role && (
+                        <p>
+                          You manage enrollment and reports for this class.{" "}
+                          {leadName(room)} teaches it. Reassign the class to
+                          change who can edit quizzes.
+                        </p>
+                      )}
+                      {room.role === "student" && !room.people ? (
+                        <p>
+                          {room.eligible
+                            ? "You are on the exam roster."
+                            : "You can join practice quizzes now. Ask your teacher about graded exam access."}
+                        </p>
+                      ) : (
+                        <ClassManager
+                          key={room.id}
+                          rosterOnly={space.rosterOnly}
+                          {...{ room, act, show, ownerTools, confirm }}
+                        />
+                      )}
+                    </>
+                  )}
+                  {tab === "staff" && ownerTools && (
+                    <>
+                      <div className="hubRow">
+                        <h2>Teaching team</h2>
+                        <button
+                          className="mainAction"
+                          onClick={() => show("invite")}
+                        >
+                          <FiPlus />
+                          Invite teacher
+                        </button>
+                      </div>
+                      <div className="hubList">
+                        {staff.map((t) => (
+                          <div className="hubRow" key={t.id}>
+                            <span>
+                              <b>{t.name}</b>
+                              <p>
+                                {t.email} · {t.role}
+                              </p>
+                            </span>
+                            {t.role === "teacher" && (
+                              <button
+                                onClick={() =>
+                                  confirm(
+                                    "Remove teaching rights?",
+                                    t.email +
+                                      " will lose permission to create classes here.",
+                                    "removeStaff",
+                                    { uid: t.id },
+                                  )
+                                }
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      {space.invites.length > 0 && (
+                        <>
+                          <h2>Pending invitations</h2>
+                          {space.invites.map((i) => (
+                            <div key={i.id} className="hubRow">
+                              <span>
+                                {i.email}
+                                <p>Expires {date(i.expires)}</p>
+                              </span>
+                              <div className="actions">
+                                <Copy value={link(i.id)} />
+                                <button
+                                  onClick={() =>
+                                    act(
+                                      "revoke",
+                                      { code: i.id },
+                                      "Invitation withdrawn",
+                                    )
+                                  }
+                                >
+                                  Revoke
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </>
+                      )}
+                    </>
+                  )}
+                  {tab === "reports" && teach && (
+                    <ClassFilters
+                      key={space.id}
+                      rooms={space.rooms.filter((c) => c.people)}
+                    >
+                      {(filtered) => <Reports rooms={filtered} />}
+                    </ClassFilters>
+                  )}
+                  {tab === "events" && owner && (
+                    <Activity key={space.id} events={space.events} />
+                  )}
+                  {tab === "policy" && ownerTools && (
+                    <EnrollmentSettings space={space} confirm={confirm} />
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+      <dialog
+        ref={dialog}
+        onCancel={(e) => {
+          e.preventDefault();
+          if (!busy) {
+            if (panel === "join") clearInvite();
+            close();
+          }
+        }}
+        aria-labelledby="hub-title"
+      >
+        <div className="hubRow">
+          <h2 id="hub-title">{title}</h2>
+          <button
+            disabled={busy}
+            onClick={() => {
+              if (panel === "join") clearInvite();
+              close();
+            }}
+            aria-label="Close"
+          >
+            <FiX />
+          </button>
+        </div>
+        {panel && warning}
+        {panel === "roster" ? (
+          <Roster
+            existing={room.roster}
+            busy={busy}
+            upload={(emails) => act("roster", { emails }, "Roster updated")}
+          />
+        ) : (
+          <form key={panel} onSubmit={submit}>
+            {panel === "confirm" && <p>{confirmation?.detail}</p>}
+            {panel === "confirm" && confirmation?.name && (
+              <label>
+                Type <b className="confirmName">{confirmation.name}</b> to
+                confirm
+                <input
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                  value={typedName}
+                  onChange={(e) => typeName(e.target.value)}
+                />
+              </label>
+            )}
+            {["class", "personal", "institute"].includes(panel) && (
+              <label>
+                {panel === "class"
+                  ? "Class name"
+                  : panel === "personal"
+                    ? "Workspace name"
+                    : "Official institution name"}
+                <input
+                  name="name"
+                  maxLength={80}
+                  placeholder={
+                    panel === "class"
+                      ? "Network fundamentals · 7A"
+                      : panel === "personal"
+                        ? "My classes"
+                        : "College or training centre"
+                  }
+                  required
+                />
+              </label>
+            )}
+            {panel === "institute" && (
+              <label>
+                New student enrollment
+                <select name="enrollment" defaultValue="roster">
+                  <option value="roster">
+                    Class code and exam roster match
+                  </option>
+                  <option value="practice">Class code for practice</option>
+                </select>
+              </label>
+            )}
+            {panel === "institute" && (
+              <p>
+                The platform owner will review your request using {email}. Use
+                an official address.
+              </p>
+            )}
+            {panel === "class" && (
+              <label>
+                Department or subject (optional)
+                <input name="department" maxLength={80} />
+              </label>
+            )}
+            {((panel === "class" && ownerTools) || panel === "transfer") && (
+              <label>
+                Class teacher
+                <select
+                  name={panel === "transfer" ? "uid" : "teacher"}
+                  required
+                  defaultValue={
+                    panel === "class"
+                      ? staff.find((t) => t.role === "owner")?.id || ""
+                      : ""
+                  }
+                >
+                  <option value="" disabled>
+                    Choose a teacher
+                  </option>
+                  {staff
+                    .filter((t) => panel === "class" || t.id !== room?.teacher)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} · {t.email}
+                        {t.role === "owner" ? " (you)" : ""}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            {panel === "transfer" && (
+              <p>
+                The new teacher receives the class materials and reports. The
+                previous teacher loses class access.
+              </p>
+            )}
+            {panel === "invite" && (
+              <>
+                <label>
+                  Teacher email
+                  <input name="email" type="email" required />
+                </label>
+                <p>
+                  Share the private {preview ? "code" : "link"} from the
+                  Teachers tab. It works once for this email and expires after
+                  seven days.
+                  {preview &&
+                    " To test acceptance, use instructor@example.edu and switch to Invited teacher."}
+                </p>
+              </>
+            )}
+            {panel === "notice" && (
+              <>
+                <label>
+                  Title
+                  <input name="title" maxLength={80} required />
+                </label>
+                <label>
+                  Announcement
+                  <textarea name="message" maxLength={1000} required />
+                </label>
+              </>
+            )}
+            {panel === "join" &&
+              (!invite ? (
+                <label>
+                  Class or invitation code
+                  <input
+                    required
+                    value={code}
+                    onChange={(e) =>
+                      enter(e.target.value.trim().split("#").pop())
+                    }
+                    placeholder="Paste a link or code"
+                  />
+                </label>
+              ) : (
+                <p>
+                  Join <b>{invite.room || invite.workspace}</b> as a{" "}
+                  {invite.role}
+                  {invite.room ? " in " + invite.workspace : ""} with {email}?
+                </p>
+              ))}
+            {panel === "confirm" && (
+              <button type="button" disabled={busy} onClick={close}>
+                Cancel
+              </button>
+            )}
+            <button
+              className={
+                confirmation?.name ? "mainAction danger" : "mainAction"
+              }
+              disabled={
+                busy ||
+                (!!confirmation?.name && typedName !== confirmation.name)
+              }
+            >
+              {busy
+                ? "Working…"
+                : panel === "join"
+                  ? invite
+                    ? "Accept invitation"
+                    : "Check invitation"
+                  : {
+                      confirm: confirmation?.name
+                        ? "Move to Trash"
+                        : confirmation?.action?.startsWith("restore")
+                          ? "Restore"
+                          : "Confirm",
+                      class: "Create class",
+                      institute: "Request verification",
+                      personal: "Create workspace",
+                      notice: "Post announcement",
+                      invite: "Create invitation",
+                      transfer: "Reassign class",
+                    }[panel]}{" "}
+              <FiArrowRight />
+            </button>
+          </form>
+        )}
+      </dialog>
+    </div>
+  );
+}
+
+export function Trash({ items, confirm, select, busy }) {
+  return (
+    <>
+      <small>Workspaces</small>
+      <h1>Trash</h1>
+      <p>
+        Restoring an item brings back its members, materials and results. Old
+        invitations and class codes stay disabled.
+      </p>
+      {!items.length && (
+        <section className="zero">
+          <FiTrash2 />
+          <h2>Trash is empty</h2>
+          <p>
+            Deleted workspaces and classes you can restore will appear here.
+          </p>
+        </section>
+      )}
+      <div className="hubList">
+        {items.map((item) => {
+          const {
+            wid,
+            cid,
+            name,
+            workspace,
+            department,
+            deletedAt,
+            state,
+            kind,
+          } = item;
+          const type = cid ? "class" : "workspace";
+          return (
+            <div className="hubRow" key={type + (cid || wid)}>
+              <span>
+                <small>
+                  {cid
+                    ? "Class"
+                    : kind === "institute"
+                      ? "Institution"
+                      : "Personal workspace"}
+                </small>
+                <h2>{name}</h2>
+                <p>
+                  {[
+                    workspace,
+                    department,
+                    "Deleted " + date(deletedAt),
+                    state && state !== "active" && state,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </span>
+              <div className="actions">
+                {cid && (
+                  <button onClick={() => select(wid)}>View workspace</button>
+                )}
+                <button
+                  disabled={busy}
+                  aria-label={"Restore " + type + " " + name}
+                  onClick={() =>
+                    confirm(
+                      "Restore " + type + "?",
+                      cid
+                        ? name +
+                            " will be available to its existing members in " +
+                            workspace +
+                            ". Create a new code for new students."
+                        : name +
+                            " will return to its previous status (" +
+                            state +
+                            "). Classes deleted separately will stay in Trash.",
+                      cid ? "restoreClass" : "restoreWorkspace",
+                      { wid, cid },
+                    )
+                  }
+                >
+                  <FiRotateCcw /> Restore
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <button onClick={() => select("")}>Back to home</button>
+    </>
+  );
+}
+
+function ClassManager({ room, act, show, ownerTools, confirm, rosterOnly }) {
+  const [search, filter] = useState("");
+  const [access, chooseAccess] = useState("");
+  const { students, pending, eligible, visible, waiting } = rosterView(
+    room,
+    search,
+    access,
+  );
+  return (
+    <>
+      <section>
+        <div className="hubRow">
+          <span>
+            <small>Class code</small>
+            <h2>{room.code || "Enrollment closed"}</h2>
+            {room.code && <p>Expires {date(room.codeExpires)}</p>}
+          </span>
+          <div className="actions">
+            {room.code && <Copy value={link(room.code)} />}
+            <button
+              onClick={() =>
+                confirm(
+                  "Issue a new code?",
+                  "The previous link will stop working.",
+                  "rotate",
+                  {},
+                )
+              }
+            >
+              New code
+            </button>
+            {room.code && (
+              <button
+                onClick={() =>
+                  confirm(
+                    "Close enrollment?",
+                    "Current students will keep access.",
+                    "close",
+                    {},
+                  )
+                }
+              >
+                Close enrollment
+              </button>
+            )}
+          </div>
+        </div>
+        <p>
+          {rosterOnly
+            ? "Only students on the exam roster can join. Each code is valid for 30 days."
+            : "Class codes last 30 days and allow practice access. Graded exams require an exam roster match."}
+        </p>
+      </section>
+      <div className="hubRow">
+        <h2>Students · {students.length}</h2>
+        <div className="actions">
+          <button onClick={() => show("notice")}>Post notice</button>
+          <button onClick={() => show("roster")} className="mainAction">
+            <FiUsers />
+            Add to exam roster
+          </button>
+        </div>
+      </div>
+      {!students.length && !pending.length && (
+        <p>Share your class code or add student emails in advance.</p>
+      )}
+      {(students.length + pending.length > 0 || search || access) && (
+        <div className="deptFilters scheduleFilters">
+          <div>
+            <FiUsers aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search roster"
+              value={search}
+              placeholder="Student name or email"
+              onChange={(e) => filter(e.target.value)}
+            />
+          </div>
+          <select
+            aria-label="Filter roster by access"
+            value={access}
+            onChange={(e) => chooseAccess(e.target.value)}
+          >
+            <option value="">
+              All students ({students.length + pending.length})
+            </option>
+            <option value="exam">Exam access ({eligible})</option>
+            <option value="practice">
+              Practice only ({students.length - eligible})
+            </option>
+            <option value="pending">Waiting to join ({pending.length})</option>
+          </select>
+          <button
+            disabled={!visible.length && !waiting.length}
+            onClick={() =>
+              exportCSV("class-roster", rosterExport(visible, waiting))
+            }
+          >
+            <FiDownload />
+            Export CSV
+          </button>
+        </div>
+      )}
+      {(search || access) && !visible.length && !waiting.length && (
+        <div className="hubRow">
+          <p>No matching students or pending invitations.</p>
+          <button
+            onClick={() => {
+              filter("");
+              chooseAccess("");
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
+      )}
+      <div className="hubList">
+        {visible.map((p) => (
+          <div key={p.id} className="hubRow">
+            <span>
+              <b>{p.name}</b>
+              <p>
+                {p.email} · {p.eligible ? "Exam roster" : "Practice only"}
+              </p>
+            </span>
+            <div className="actions">
+              {p.eligible ? (
+                <button
+                  onClick={() =>
+                    confirm(
+                      "Remove graded access?",
+                      p.email + " will keep practice access.",
+                      "restrict",
+                      { email: p.email },
+                    )
+                  }
+                >
+                  Practice only
+                </button>
+              ) : (
+                <button
+                  onClick={() =>
+                    act(
+                      "roster",
+                      { emails: [p.email] },
+                      "Added to the exam roster",
+                    )
+                  }
+                >
+                  Allow exams
+                </button>
+              )}
+              <button
+                onClick={() =>
+                  confirm(
+                    "Remove student?",
+                    p.email +
+                      " will lose class access. Existing results will be retained.",
+                    "remove",
+                    { email: p.email },
+                  )
+                }
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ))}
+        {waiting.map((email) => (
+          <div key={email} className="hubRow">
+            <span>
+              {email}
+              <p>Waiting to join</p>
+            </span>
+            <button
+              onClick={() =>
+                confirm(
+                  "Remove from exam roster?",
+                  email + " will need to be added again for graded exams.",
+                  "restrict",
+                  { email },
+                )
+              }
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="actions classManagement">
+        {ownerTools && (
+          <button onClick={() => show("transfer")}>Reassign class</button>
+        )}
+        <button
+          className="danger"
+          onClick={() =>
+            confirm(
+              "Delete class?",
+              "Students will lose access and the class code will stop working. The roster, quizzes and results will stay in Trash until you restore the class.",
+              "deleteClass",
+              { cid: room.id },
+              room.name,
+            )
+          }
+        >
+          <FiTrash2 /> Delete class
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Roster({ upload, busy, existing }) {
+  const [text, set] = useState(""),
+    [error, fail] = useState("");
+  const parsed = inspectRoster(text);
+  const enrolled = new Set(existing);
+  const additions = parsed.emails.filter((email) => !enrolled.has(email));
+  const blocked =
+    busy ||
+    !!error ||
+    !additions.length ||
+    parsed.invalid > 0 ||
+    additions.length > 150;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!blocked) upload(additions);
+      }}
+    >
+      <p>
+        Upload a CSV with an Email column or paste one address per line.
+        Students still need the class code or link. Adding a previously removed
+        student restores access.
+      </p>
+      <input
+        aria-label="Import CSV"
+        type="file"
+        accept=".csv,text/csv"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            if (file.size > 200000) throw Error();
+            set(await file.text());
+            fail("");
+          } catch {
+            fail("Choose a readable CSV under 200 KB.");
+          }
+        }}
+      />
+      <textarea
+        rows="5"
+        aria-label="Roster emails"
+        value={text}
+        onChange={(e) => {
+          set(e.target.value);
+          fail("");
+        }}
+        placeholder="student@example.edu"
+      />
+      <p>
+        {additions.length} new · {parsed.emails.length - additions.length}{" "}
+        already on roster · {parsed.duplicates} duplicates · {parsed.invalid}{" "}
+        invalid
+      </p>
+      {parsed.invalid > 0 && (
+        <p role="alert">
+          Check email addresses on lines{" "}
+          {parsed.invalidRows.slice(0, 10).join(", ")}
+          {parsed.invalid > 10 ? " and " + (parsed.invalid - 10) + " more" : ""}
+          .
+        </p>
+      )}
+      {additions.length > 0 && (
+        <details>
+          <summary>Preview new addresses</summary>
+          {additions.slice(0, 150).map((m) => (
+            <p key={m}>{m}</p>
+          ))}
+        </details>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button className="mainAction" disabled={blocked}>
+        Add to roster
+      </button>
+      <p>Up to 150 addresses per import.</p>
+    </form>
+  );
+}
+
+function Reports({ rooms }) {
+  const rows = rooms.map((r) => [
+    r.name,
+    r.department,
+    r.people.filter((p) => p.role === "student").length,
+    r.quizzes,
+    r.attempts,
+    r.flagged,
+  ]);
+  const columns = [
+    "Class",
+    "Department",
+    "Students",
+    "Quizzes",
+    "Attempts",
+    "Flagged",
+  ];
+  return (
+    <>
+      <div className="hubRow">
+        <h2>Class reports</h2>
+        <button
+          disabled={!rows.length}
+          onClick={() => exportCSV("class-reports", [columns, ...rows])}
+        >
+          <FiDownload />
+          Export CSV
+        </button>
+      </div>
+      <div className="hubStats">
+        {[3, 4, 5].map((i) => (
+          <span key={i}>
+            <b>{rows.reduce((n, r) => n + r[i], 0)}</b>
+            {columns[i]}
+          </span>
+        ))}
+      </div>
+      <div className="hubList">
+        {rows.map((r, i) => (
+          <div className="hubRow" key={rooms[i].id}>
+            <span>
+              <b>{r[0]}</b>
+              <p>
+                {r[1]} {totalLabel(r[2], "student")}
+              </p>
+            </span>
+            <span>
+              {totalLabel(r[3], "quiz", "quizzes")} ·{" "}
+              {totalLabel(r[4], "attempt")} · {r[5]} flagged
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

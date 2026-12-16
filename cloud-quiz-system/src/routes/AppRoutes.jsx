@@ -2,15 +2,20 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { lazy, Suspense } from "react";
 
 // Lazy-loaded pages
+const Directory = lazy(() => import("../pages/Directory"));
 const Login = lazy(() => import("../pages/Auth/Login"));
 const Signup = lazy(() => import("../pages/Auth/Signup"));
 const AdminDashboard = lazy(() => import("../pages/Admin/AdminDashboard"));
-const TeacherDashboard = lazy(() => import("../pages/Teacher/TeacherDashboard"));
+const TeacherDashboard = lazy(
+  () => import("../pages/Teacher/TeacherDashboard"),
+);
 const QuizAnalytics = lazy(() => import("../pages/Teacher/QuizAnalytics"));
 const AllReports = lazy(() => import("../pages/Teacher/AllReports"));
 const EditQuiz = lazy(() => import("../pages/Teacher/EditQuiz"));
 const AIQuizGenerator = lazy(() => import("../pages/Teacher/AIQuizGenerator"));
-const StudentDashboard = lazy(() => import("../pages/Student/StudentDashboard"));
+const StudentDashboard = lazy(
+  () => import("../pages/Student/StudentDashboard"),
+);
 const SubjectDetail = lazy(() => import("../pages/Student/SubjectDetail"));
 const QuizAttempt = lazy(() => import("../pages/Student/QuizAttempt"));
 const Result = lazy(() => import("../pages/Student/Result"));
@@ -51,6 +56,7 @@ export default function AppRoutes() {
         {/* Public Routes */}
         <Route path="/" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/workspaces" element={<Directory />} />
         {/* Admin */}
         <Route
           path="/admin"

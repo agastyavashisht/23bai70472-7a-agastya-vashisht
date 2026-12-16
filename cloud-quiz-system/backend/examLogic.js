@@ -82,7 +82,8 @@ export function checkpoint(session, input, now) {
   for (const { id, options } of session.questions) {
     const choice = input.answers?.[id];
     if (Number.isInteger(choice) && choice >= 0 && choice < options.length) p.answers[id] = choice;
-    if (["Sure", "Guess"].includes(input.confidence?.[id])) p.confidence[id] = input.confidence[id];
+    if (p.answers[id] !== undefined && ["Sure", "Guess"].includes(input.confidence?.[id]))
+      p.confidence[id] = input.confidence[id];
     if (input.marked?.[id]) p.marked[id] = true;
     const reason = clean(input.reportedQuestions?.[id], 180),
       comment = clean(input.questionComments?.[id], 1000);
@@ -114,7 +115,8 @@ export function grade(s, now) {
     const correct = answers[q.id] === q.correctIndex;
     if (correct) score++;
     const confidence = p.confidence?.[q.id];
-    if (confidence) analysis[(correct ? "correct" : "wrong") + confidence]++;
+    if (answers[q.id] !== undefined && confidence)
+      analysis[(correct ? "correct" : "wrong") + confidence]++;
     const meta = { questionId: q.id, questionText: q.questionText };
     if (p.reportedQuestions?.[q.id])
       reportedQuestions.push({ ...meta, reason: p.reportedQuestions[q.id] });

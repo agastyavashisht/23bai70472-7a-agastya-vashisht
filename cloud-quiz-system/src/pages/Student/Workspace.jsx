@@ -1,10 +1,10 @@
 import Notices from "../../components/Notices";
+import EdCue from "../../components/EdCue";
 import { createElement, useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import {
-  FiCloud,
-  FiCheck,
+  FiLayers,
   FiFileText,
   FiLogOut,
   FiMoon,
@@ -21,7 +21,13 @@ import { ToastContext } from "../../context/ToastContext";
 import { auth } from "../../firebase/firebase";
 import "../../styles/student.css";
 
-import { date, at, sections, useStudentTheme, useClock } from "./workspaceTools";
+import {
+  date,
+  at,
+  sections,
+  useStudentTheme,
+  useClock,
+} from "./workspaceTools";
 import { scoreOf } from "../../utils/assessment";
 export default function Workspace({
   active,
@@ -40,7 +46,11 @@ export default function Workspace({
   const [dark, toggle] = useStudentTheme();
   const now = useClock();
   const [open, setOpen] = useState(false);
-  const name = profile?.name || currentUser.displayName || currentUser.email?.split("@")[0] || role;
+  const name =
+    profile?.name ||
+    currentUser.displayName ||
+    currentUser.email?.split("@")[0] ||
+    role;
   async function leave() {
     try {
       await signOut(auth);
@@ -52,7 +62,9 @@ export default function Workspace({
   return (
     <div
       className={
-        "student" + (role === "Student" ? "" : " " + role.toLowerCase()) + (dark ? " night" : "")
+        "student" +
+        (role === "Student" ? "" : " " + role.toLowerCase()) +
+        (dark ? " night" : "")
       }
       onKeyDown={(e) => {
         if (e.key === "Escape") setOpen(false);
@@ -60,10 +72,8 @@ export default function Workspace({
     >
       <aside className={open ? "expanded" : ""}>
         <div className="spread">
-          <Link className="wordmark" to={home}>
-            <FiCloud />
-            <FiCheck />
-            CloudQuiz
+          <Link className="wordmark" to={home} aria-label={`EdCue · ${role} home`}>
+            <EdCue />
           </Link>
           <button
             className="mobile"
@@ -75,6 +85,14 @@ export default function Workspace({
           </button>
         </div>
         <nav aria-label={role}>
+          {import.meta.env.MODE !== "demo" && (
+            <div>
+              <a href="/workspaces">
+                <FiLayers />
+                Workspaces
+              </a>
+            </div>
+          )}
           {Object.entries(menu).map(([key, [label, Icon, path]]) => (
             <div key={key}>
               {groupLabels[key] && <small>{groupLabels[key]}</small>}
@@ -111,7 +129,10 @@ export default function Workspace({
       </aside>
       <main>
         <header className="spread">
-          <h1>{title || menu[active][0]}</h1>
+          <div>
+            {profile?.className && <small>{profile.className}</small>}
+            <h1>{title || menu[active][0]}</h1>
+          </div>
           <span className="row">
             <FiCalendar />
             {date(now, { weekday: "short", month: "short", day: "numeric" })}
@@ -139,12 +160,19 @@ export function ExamButton({ quiz, label = "View exam", primary = false }) {
   }
   return (
     <>
-      <button className={primary ? "solid" : "link"} onClick={() => setOpen(true)}>
+      <button
+        className={primary ? "solid" : "link"}
+        onClick={() => setOpen(true)}
+      >
         {label}
         <FiArrowUpRight />
       </button>
       {open && (
-        <Review quiz={quiz} close={() => setOpen(false)} start={() => navigate("/quiz/" + quiz.id)} />
+        <Review
+          quiz={quiz}
+          close={() => setOpen(false)}
+          start={() => navigate("/quiz/" + quiz.id)}
+        />
       )}
     </>
   );
@@ -171,10 +199,16 @@ function Review({ quiz, close, start }) {
         {quiz.duration} minutes · The timer starts when you enter.
       </p>
       {quiz.singleAttempt && (
-        <p>One attempt. Your score appears on submission. Answer review opens after the deadline.</p>
+        <p>
+          One attempt. Your score appears on submission. Answer review opens
+          after the deadline.
+        </p>
       )}
       {quiz.deadline && (
-        <p>Deadline: {date(quiz.deadline, { dateStyle: "medium", timeStyle: "short" })}</p>
+        <p>
+          Deadline:{" "}
+          {date(quiz.deadline, { dateStyle: "medium", timeStyle: "short" })}
+        </p>
       )}
       <p className="row">
         <FiVideo />
@@ -217,7 +251,8 @@ export function Exams({ items, completed = false }) {
             q.duration + " min",
             q.aiGenerated ? "AI generated" : "",
             q.deadline
-              ? "Due " + date(q.deadline, { dateStyle: "medium", timeStyle: "short" })
+              ? "Due " +
+                date(q.deadline, { dateStyle: "medium", timeStyle: "short" })
               : "No deadline",
           ]
             .filter(Boolean)
@@ -233,7 +268,10 @@ export function Exams({ items, completed = false }) {
       </div>
       <div className="exam-actions">
         {completed && q.attempt?.reviewAvailable && (
-          <Link className="outline" to={"/result?attempt=" + encodeURIComponent(q.attempt.id)}>
+          <Link
+            className="outline"
+            to={"/result?attempt=" + encodeURIComponent(q.attempt.id)}
+          >
             View result
           </Link>
         )}

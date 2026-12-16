@@ -1,0 +1,97 @@
+# EdCue | Free workspaces
+
+Everyone can use the app for free. There is no checkout, subscription or paid feature gate. Firebase, hosting and AI providers may charge the operator. Usage safeguards and provider quotas still apply.
+
+## Explore a college without signing in
+
+Choose **Try now** in the top right of the sign-in page. The preview opens Westbridge College with fictional teachers, students and exam results. Search the directory by class or teacher, filter by department, and export the filtered report. Select **Enrollment** to compare policies. Select **Activity** to search or export up to 30 recent events.
+
+The account menu above the workspace lets you see the same classes as a teacher or student. The sample lives in the current tab and resets on reload.
+
+| Sample account | What to check |
+| --- | --- |
+| Institute owner · Dr. Kavya Rao | Use **Manage** for any of the three classes. Use **Teach class** on Network systems · 5B to open Dr. Rao’s teaching dashboard. **Back to institution** returns to the college. |
+| Teacher · Dr. Mehra | Open Computer networks · 7A or Internet protocols · 7B to teach, publish and review submissions. The owner's class is separate. |
+| Student · Ananya Patel | Open any enrolled class, take a published quiz and view your own result. |
+| Invited teacher | Copy the pending invitation code under **Teachers** as the owner. Switch to the invited account, then select **Join a class** and accept. The owner can now assign a class to that teacher. |
+| Platform admin | Review institutional requests. A separate administrator must review your own institution. Use **Original admin dashboard** for the older sample workspace. |
+
+Transferring a class moves its teaching tools to the new lead and keeps existing results. Removing teaching rights preserves any separate student enrollment in that institution. A teacher or owner cannot add their own email to an exam roster. Classroom assignments and the platform administrator role remain separate.
+
+## Try a class from scratch in the offline preview
+
+1. Open EdCue-Preview.html in a fresh tab and choose **Sign in** with the prefilled sample details for Dr. Mehra. Do not enter a real password. Select **Teach independently**, name the workspace and select **New class**.
+2. Note the class code. Open the class, create a short practice quiz and publish it. Use **Workspaces** to return.
+3. Choose Ananya Patel from the sample account menu. Select **Join a class**, check the code and confirm the destination. Open the class and take the quiz.
+4. Return to Workspaces. Switch back to Dr. Mehra. Choose **Manage** to allow graded exams or import a list of students. Use **Reports** to export class totals.
+5. To test an institute, select Institute owner and request verification. Select Platform admin to review the request. Switch back to the owner to invite teacher@example.edu. Switch to Dr. Mehra to accept the code.
+
+The preview uses fictional identities and sample AI output in one tab. Switch accounts with the sample menu. Signing out from Workspaces returns to the cloud login. Reloading clears the sample data. The hosted preview entry is `/demo/index.html`. Real Google sign-in and email verification are available only in the connected app.
+
+## Returning to EdCue
+
+The original login screen comes first. After sign-in, use **Home** to return to the last class you opened on this device or select a different workspace. If the class is no longer accessible, the shortcut disappears. A pending invitation opens first so you can check the destination before joining.
+
+## Check exams across classes
+
+Open a workspace and select **Exams**. Use the class and status filters or search by exam, department or class. Times use your device’s time zone. Select **Refresh exams** for new submissions, results and changes made by other accounts. Staff counts show the last refresh.
+
+- Students see published exams for their own classes. **Review & start** shows the rules before the clock starts. In-progress attempts appear first. **Resume exam** uses the existing timer. **View result** opens the latest personal result.
+- Lead teachers can open a report or edit an unpublished draft. Owners see submission and in-progress counts for published quizzes in classes they oversee and can select **Manage class**. Drafts appear only for the lead teacher.
+- Under **Classes** select **Manage** to filter students by exam access, practice access or pending enrollment. **Export CSV** includes only the filtered rows. Treat the export as confidential. Importing emails into the exam roster grants graded access, so check the list before importing. Invalid entries show their original line numbers. The preview skips addresses already on the roster.
+
+## Delete and restore
+
+- As the owner, open the workspace and select **Delete workspace** next to **Join with code**. This also works for pending or declined requests. Suspended institutions remain under platform review.
+- As the owner or assigned teacher, open the class management page and select **Delete class** below the roster. Students cannot delete classes. Platform review rights alone do not grant deletion rights.
+- Type the exact name and select **Move to Trash**. Wait for any ongoing exams to finish first. The item disappears from active lists and members lose access. The owner can review the action in Activity after restoration.
+- Open **Trash** in the workspace sidebar to restore an item. Restore its parent workspace first. Classes deleted separately stay in Trash. Workspace approval status, staff, rosters, materials and results are preserved. Issue fresh class codes with **New code** and send new teacher invitations.
+- Trash retains records until restoration. There is no permanent purge or automatic expiry. The offline preview resets when you reload the page.
+
+## Run a pilot
+
+- Independent teachers can start with a verified email or Google sign-in. One account can belong to several workspaces and have different roles in different classes.
+- An institution representative requests a workspace. A separate approved platform admin checks their authority outside the app before activating it. A matching email domain alone grants no rights.
+- The owner shares a private invitation link with each teacher. It matches one verified email, works once and expires after seven days. Reissuing the invitation replaces the previous one. The app does not send invitations automatically.
+- Each classroom has one lead teacher and an optional department label. Create and publish inside that classroom. Students join with a code or link. Codes expire in 30 days. Rotating or closing a code preserves current enrollments.
+- New institution requests in the app default to requiring both a valid code and an exam roster match. The owner may choose to allow code-only practice enrollment instead. Changes affect new enrollments, including previously shared links. Existing members retain access. Personal workspaces and existing institutions keep their prior behavior until changed.
+- For a graded exam, select single-attempt mode, set a deadline and add each candidate to the exam roster. **Allow exams** authorizes one student. For bulk additions, use one verified email address per row, up to 150 per import. Check the preview before saving. Students must still join the class.
+- Removing graded access affects future starts. Wait for active exams to finish before removing students, suspending an institution or reassigning a class. Reassign classes before removing a teacher. Transfers with 490 or more combined quiz and subject documents need separate migration work.
+- Owner reports give class totals. Lead teachers open their class for detailed reports. Account, enrollment and class-management changes appear in the activity log. The interface shows the most recent 30 events.
+- Existing approved accounts retain access to the original dashboard. Original records stay in place. New classroom memberships do not confer access to old shared records. No automatic conversion of old cohorts is included.
+
+## Build and test
+
+Use a recent Node.js release with npm and Java 21 for the emulator. Run these commands from the extracted cloud-quiz-system folder.
+
+```sh
+npm ci
+npm ci --prefix backend
+npm test
+npm run lint
+npm run build
+```
+
+With the Firebase CLI installed, run the database and API checks locally.
+
+```sh
+firebase emulators:exec --only firestore --project demo-cloudquiz "npm run test:emulator"
+```
+
+The test uses loopback port 8912, a demo project and simulated identity verification. Expected permission denials appear for negative tests. The emulator test also verifies a successful transaction, a rejected stale save, protected results and class access removal.
+
+## Configure a separate staging environment
+
+1. Create a staging Firebase project with email/password and Google sign-in enabled, a Firestore database and authorized frontend domains. Configure an approved platform administrator for a verified project account in the trusted administration environment. Use that account's Firebase UID in the root users collection with role admin and approved true.
+2. Copy .env.example to .env.local. Set VITE_FIREBASE_CONFIG to the complete staging Firebase web configuration as a one-line JSON object. Without this override the existing public web configuration is used. Set VITE_BACKEND_URL to the matching API origin.
+3. Configure backend/.env from backend/.env.example with matching Firebase Admin credentials and FRONTEND_URL. Use comma-separated exact origins when needed. Add GROQ_API_KEY for live AI. Keep server credentials out of the client bundle and source control.
+4. Apply the supplied Firestore rules and indexes to staging. Preserve unrelated indexes in an existing project. Wait for the activeExams collection group index to finish building.
+5. Run `npm run dev --prefix backend` and `npm run dev` in separate terminals. Check the API health endpoint, then exercise Google and email verification, class links and exam submission with two unrelated institutes.
+
+## Release sequence
+
+Back up existing data and test restoration first. Preserve the prior release, rules and index definitions. Schedule the change outside active exams. Apply reviewed indexes and rules, deploy the API and then deploy the frontend with its route rewrites. The Render blueprint assumes the cloud-quiz-system directory is inside a repository. The Vercel project root is cloud-quiz-system. Ensure the API host runs the expiry sweeper and monitor failed writes and service errors.
+
+Before admitting real students, run concurrent starts, reconnects, autosaves and submissions at the expected class size. Test representative cameras, browser permissions and interruption recovery. Agree on monitoring notices, data retention, deletion requests, appeal handling and support with each institute. Review flags with a person. If an incident occurs, stop new starts, preserve acknowledged submissions, reconcile active work and restore compatible versions together.
+
+The source package does not provision enterprise identity providers, LMS connections, custom domains or automatic legacy data migration. No production rollout is implied by the local checks.

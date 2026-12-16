@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db } from "../firebase-admin.js";
+
 import { generateMCQs, getTutorExplanation, getAdaptiveDifficulty } from "../gemini.js";
 import { verifyToken, requireTeacher, requireStudent } from "../middleware/auth.js";
 
@@ -9,7 +9,7 @@ async function owned(req, res, next) {
   if (typeof id !== "string" || !id || id.includes("/"))
     return res.status(400).json({ error: "Choose a quiz." });
   try {
-    const quiz = await db.collection("quizzes").doc(id).get();
+    const quiz = await req.db.collection("quizzes").doc(id).get();
     if (quiz.data()?.createdBy !== req.user.uid)
       return res.status(403).json({ error: "Quiz unavailable." });
     next();
@@ -64,16 +64,16 @@ router.post("/generate-quiz", verifyToken, requireTeacher, owned, async (req, re
     // If quizId provided, save as draft questions (status: pending_review)
     if (quizId) {
       // Verify teacher owns this quiz
-      const quizDoc = await db.collection("quizzes").doc(quizId).get();
+      const quizDoc = await req.db.collection("quizzes").doc(quizId).get();
       if (!quizDoc.exists || quizDoc.data().createdBy !== req.user.uid) {
         return res.status(403).json({ error: "Quiz not found or unauthorized" });
       }
 
-      const batch = db.batch();
+      const batch = req.db.batch();
       const savedQuestions = [];
 
       for (const q of questions) {
-        const ref = db.collection("quizzes").doc(quizId).collection("ai_drafts").doc();
+        const ref = req.db.collection("quizzes").doc(quizId).collection("ai_drafts").doc();
         batch.set(ref, {
           ...q,
           status: "pending_review", // teacher must approve before publishing
@@ -112,7 +112,7 @@ router.post("/generate-quiz", verifyToken, requireTeacher, owned, async (req, re
 ============================================================ */
 
 async function publish(req, res) {
-  const quiz = db.collection("quizzes").doc(req.body.quizId);
+  const quiz = req.db.collection("quizzes").doc(req.body.quizId);
   const list = req.body.questions || [req.body];
   if (
     !Array.isArray(list) ||
@@ -123,7 +123,7 @@ async function publish(req, res) {
   )
     return res.status(400).json({ error: "Invalid draft selection." });
   try {
-    const ids = await db.runTransaction(async (tx) => {
+    const ids = await req.db.runTransaction(async (tx) => {
       const drafts = await tx.getAll(...list.map((x) => quiz.collection("ai_drafts").doc(x.draftId)));
       return drafts.map((d, i) => {
         const source = d.data();
@@ -170,9 +170,9 @@ router.delete("/reject-question", verifyToken, requireTeacher, owned, async (req
   const { quizId, draftId } = req.body;
   if (typeof draftId !== "string" || !draftId || draftId.includes("/"))
     return res.status(400).json({ error: "Choose a draft." });
-  const ref = db.collection("quizzes").doc(quizId).collection("ai_drafts").doc(draftId);
+  const ref = req.db.collection("quizzes").doc(quizId).collection("ai_drafts").doc(draftId);
   try {
-    await db.runTransaction(async (tx) => {
+    await req.db.runTransaction(async (tx) => {
       const draft = await tx.get(ref);
       if (draft.data()?.status !== "pending_review") throw Error("Already reviewed");
       tx.update(ref, { status: "rejected" });
@@ -186,7 +186,7 @@ router.get("/drafts/:quizId", verifyToken, requireTeacher, owned, async (req, re
   const { quizId } = req.params;
 
   try {
-    const snapshot = await db
+    const snapshot = await req.db
       .collection("quizzes")
       .doc(quizId)
       .collection("ai_drafts")
@@ -234,7 +234,7 @@ router.post("/tutor", verifyToken, requireStudent, async (req, res) => {
       },
     );
     try {
-      await db.collection("tutor_interactions").add({
+      await req.db.collection("tutor_interactions").add({
         studentId: req.user.uid,
         question: clean(question, 2000),
         userQuery: userQuery.trim(),

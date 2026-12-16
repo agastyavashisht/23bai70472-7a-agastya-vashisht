@@ -3,8 +3,8 @@ import path from "node:path";
 
 // A second entry uses the real UI with a memory-only adapter. Firebase and AI monitoring
 // modules must never be bundled into this deliberately unauthenticated workspace.
-export async function buildDemo() {
-  const sandbox = {
+export function sampleServices() {
+  return {
     name: "cloudquiz-sample-data",
     enforce: "pre",
     resolveId(id) {
@@ -37,14 +37,17 @@ export async function buildDemo() {
           this.error("Live services imported into the demo.");
     },
   };
+}
+export async function buildDemo() {
   const result = await build({
     configFile: false,
     mode: "demo",
     logLevel: "error",
-    plugins: [sandbox],
+    plugins: [sampleServices()],
     publicDir: false,
     esbuild: { jsx: "automatic" },
     build: {
+      assetsInlineLimit: (file) => file.endsWith("edcue.png") ? true : undefined,
       cssCodeSplit: false,
       write: false,
       rollupOptions: { input: "demo/main.jsx", output: { format: "iife", inlineDynamicImports: true } },
@@ -53,7 +56,7 @@ export async function buildDemo() {
   const css = result.output.find((r) => r.fileName.endsWith("css")).source;
   const js = result.output.find((r) => r.type === "chunk").code;
   return (
-    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="connect-src &#39;none&#39;; form-action &#39;none&#39;"><title>CloudQuiz · Practice workspace</title><style>' +
+    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="connect-src &#39;none&#39;; form-action &#39;none&#39;"><title>EdCue · Practice workspace</title><style>' +
     css +
     '</style><div id="root"></div><script>' +
     js.replaceAll("</script", "<\\/script") +

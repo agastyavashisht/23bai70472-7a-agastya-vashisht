@@ -1,6 +1,10 @@
 import Groq from "groq-sdk";
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+let groq;
+export function aiClient(){
+  if (!process.env.GROQ_API_KEY) throw new Error("AI is currently unavailable.");
+  return groq ??= new Groq({ apiKey: process.env.GROQ_API_KEY });
+}
 const MODEL = "openai/gpt-oss-120b";
 
 export async function generateMCQs(syllabusText, count = 10, difficulty = "mixed", topic = "") {
@@ -35,7 +39,7 @@ Rules:
 - Exactly 4 options per question
 - Return ONLY the JSON array, nothing else`;
 
-  const completion = await groq.chat.completions.create({
+  const completion = await aiClient().chat.completions.create({
     model: MODEL,
     messages: [{ role: "user", content: prompt }],
     temperature: 0.7,
@@ -80,7 +84,7 @@ export async function getTutorExplanation(question, studentAnswer, correctAnswer
     'When a real image is useful or requested, include a standalone line IMAGE: followed by a short generic educational search phrase. Never put personal information, URLs or entire student messages in this phrase. The app can retrieve a reference image; do not claim you generated or verified one.'
   ].join('\n');
   const studyData = mode === 'study' ? { subject: question, syllabus: context } : { question, studentAnswer, correctAnswer, explanation };
-  const completion = await groq.chat.completions.create({
+  const completion = await aiClient().chat.completions.create({
     model: MODEL,
     messages: [
       { role: 'system', content: instruction },

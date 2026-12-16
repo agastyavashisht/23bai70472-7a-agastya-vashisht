@@ -26,7 +26,11 @@ export function QuestionForm({ initial, onSave, cancel, busy }) {
   function submit(e) {
     e.preventDefault();
     if (!busy)
-      onSave({ ...q, questionText: q.questionText.trim(), options: q.options.map((a) => a.trim()) });
+      onSave({
+        ...q,
+        questionText: q.questionText.trim(),
+        options: q.options.map((a) => a.trim()),
+      });
   }
   return (
     <form className="stack" onSubmit={submit}>
@@ -56,7 +60,12 @@ export function QuestionForm({ initial, onSave, cancel, busy }) {
             placeholder={"Answer " + (i + 1)}
             value={opt}
             onChange={(e) =>
-              set({ ...q, options: q.options.map((a, j) => (j === i ? e.target.value : a)) })
+              set({
+                ...q,
+                options: q.options.map((a, j) =>
+                  j === i ? e.target.value : a,
+                ),
+              })
             }
           />
         </div>
@@ -71,7 +80,9 @@ export function QuestionForm({ initial, onSave, cancel, busy }) {
       )}
       <div className="row">
         <button
-          disabled={busy || !q.questionText.trim() || q.options.some((a) => !a.trim())}
+          disabled={
+            busy || !q.questionText.trim() || q.options.some((a) => !a.trim())
+          }
           className="solid"
         >
           <FiCheck />
@@ -95,7 +106,10 @@ export function Question({ q, index, children }) {
       </div>
       <div className="pair">
         {q.options.map((a, i) => (
-          <div key={i} className={i === Number(q.correctIndex) ? "option right" : "option"}>
+          <div
+            key={i}
+            className={i === Number(q.correctIndex) ? "option right" : "option"}
+          >
             {String.fromCharCode(65 + i)}. {a}{" "}
             {i === Number(q.correctIndex) && <FiCheck aria-label="correct" />}
           </div>
@@ -109,12 +123,14 @@ export function Question({ q, index, children }) {
 function localTime(value) {
   if (!value) return "";
   const d = new Date(at(value));
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
 }
 export default function EditQuiz() {
   const { quizId } = useParams();
   const navigate = useNavigate();
-  const { currentUser } = useContext(AuthContext);
+  const { currentUser, profile } = useContext(AuthContext);
   const { error, success } = useContext(ToastContext);
   const [ready, show] = useState(!quizId);
   const [title, setTitle] = useState("");
@@ -140,7 +156,8 @@ export default function EditQuiz() {
     show(false);
     async function load() {
       const q = await getQuizById(quizId);
-      if (!q || q.createdBy !== currentUser.uid) throw Error("Quiz unavailable.");
+      if (!q || q.createdBy !== currentUser.uid)
+        throw Error("Quiz unavailable.");
       const items = await getQuizQuestions(quizId);
       if (!live) return;
       setGenerated(!!q.aiGenerated);
@@ -180,7 +197,8 @@ export default function EditQuiz() {
     const publish = e.nativeEvent.submitter?.value === "publish";
     e.preventDefault();
     run(async () => {
-      if (singleAttempt && !deadline) throw Error("Choose a deadline for the exam.");
+      if (singleAttempt && !deadline)
+        throw Error("Choose a deadline for the exam.");
       const info = {
         singleAttempt,
         title: title.trim(),
@@ -191,9 +209,15 @@ export default function EditQuiz() {
       };
       if (quizId) {
         if (publish) {
-          if (!questions.length || edit) throw Error("Save your questions before publishing.");
-          if (info.deadline && info.deadline <= Date.now()) throw Error("Choose a future deadline.");
-          await updateQuiz(quizId, { ...info, status: "published", publishedAt: Date.now() });
+          if (!questions.length || edit)
+            throw Error("Save your questions before publishing.");
+          if (info.deadline && info.deadline <= Date.now())
+            throw Error("Choose a future deadline.");
+          await updateQuiz(quizId, {
+            ...info,
+            status: "published",
+            publishedAt: Date.now(),
+          });
           setDraft(false);
           success("Published. Students can now start this quiz.");
         } else {
@@ -226,7 +250,10 @@ export default function EditQuiz() {
     });
   }
   return (
-    <Desk active={quizId ? "quizzes" : "create"} title={quizId ? "Edit quiz" : "Create quiz"}>
+    <Desk
+      active={quizId ? "quizzes" : "create"}
+      title={quizId ? "Edit quiz" : "Create quiz"}
+    >
       {!ready ? (
         <p>Loading quiz…</p>
       ) : (
@@ -239,7 +266,9 @@ export default function EditQuiz() {
             {quizId ? (
               <div className="row">
                 {generated && (
-                  <Link to={"/teacher/ai-generator?review=" + quizId}>Review AI drafts</Link>
+                  <Link to={"/teacher/ai-generator?review=" + quizId}>
+                    Review AI drafts
+                  </Link>
                 )}
                 <Link to={"/teacher/analytics/" + quizId}>View results</Link>
               </div>
@@ -250,6 +279,12 @@ export default function EditQuiz() {
           <div className="composegrid">
             <form className="paper stack" onSubmit={save}>
               <h2>Quiz details</h2>
+              {profile?.className && (
+                <p>
+                  Publishing to <strong>{profile.className}</strong> ·{" "}
+                  {singleAttempt ? "Exam roster only" : "All enrolled students"}
+                </p>
+              )}
               {quizId && (
                 <p>
                   {draft
@@ -274,7 +309,9 @@ export default function EditQuiz() {
                   </option>
                 ))}
               </Field>
-              {!subjects && <p>Subjects unavailable. You can still save the quiz.</p>}
+              {!subjects && (
+                <p>Subjects unavailable. You can still save the quiz.</p>
+              )}
               <Field
                 label="Quiz title"
                 change={setTitle}
@@ -356,7 +393,9 @@ export default function EditQuiz() {
                   className="low"
                   disabled={busy}
                   onClick={() => {
-                    if (window.confirm("Delete this quiz and all its questions?"))
+                    if (
+                      window.confirm("Delete this quiz and all its questions?")
+                    )
                       run(async () => {
                         await deleteQuiz(quizId);
                         navigate("/teacher?tab=quizzes");
@@ -385,11 +424,15 @@ export default function EditQuiz() {
                 </div>
                 {!quizId ? (
                   <p>
-                    Save your quiz details first. You can then add multiple-choice questions and mark
-                    the correct answers here.
+                    Save your quiz details first. You can then add
+                    multiple-choice questions and mark the correct answers here.
                   </p>
                 ) : edit === "new" ? (
-                  <QuestionForm busy={busy} onSave={saveQuestion} cancel={() => select(null)} />
+                  <QuestionForm
+                    busy={busy}
+                    onSave={saveQuestion}
+                    cancel={() => select(null)}
+                  />
                 ) : (
                   !questions.length && <p>This quiz has no questions yet.</p>
                 )}
@@ -405,7 +448,10 @@ export default function EditQuiz() {
                     />
                   ) : (
                     <Question q={q} index={i}>
-                      <button disabled={!!edit || busy} onClick={() => select(q.id)}>
+                      <button
+                        disabled={!!edit || busy}
+                        onClick={() => select(q.id)}
+                      >
                         Edit question
                       </button>
                       <button

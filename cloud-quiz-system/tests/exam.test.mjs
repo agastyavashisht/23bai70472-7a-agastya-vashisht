@@ -164,3 +164,44 @@ test("one-attempt exams prevent retakes and postpone solutions until closing", a
   records.get("attempts/" + id).reviewAfter = Date.now() - 1;
   assert.equal((await results("s", id)).questions[0].correctIndex, 1);
 });
+
+test("a save retry is idempotent, but a changed answer with the same revision conflicts", async () => {
+  const { run } = fixture();
+  const { id } = await run("s", "q", "start");
+  const save = (input) => run("s", "q", "save", input);
+  const draft = { id, writer: "a", baseRevision: 0, revision: 2, answers: { a: 1 } };
+  assert.equal((await save(draft)).revision, 2);
+  assert.equal((await save({ ...draft })).revision, 2);
+  await assert.rejects(save({ ...draft, answers: { a: 0 } }), { status: 409 });
+  await assert.rejects(save({ ...draft, writer: "b" }), { status: 409 });
+  await assert.rejects(save({ ...draft, revision: 1 }), { status: 409 });
+  assert.deepEqual((await run("s", "q", "start")).progress.answers, { a: 1 });
+});
+
+test("stale tabs cannot save or submit even with a higher local revision", async () => {
+  const { run, results } = fixture();
+  const { id } = await run("s", "q", "start");
+  const a = { id, writer: "a", baseRevision: 0, answers: { a: 0 } };
+  const b = { id, writer: "b", baseRevision: 0, answers: { a: 1 } };
+  await run("s", "q", "save", { ...a, revision: 2 });
+  await run("s", "q", "save", { ...a, revision: 4 });
+  for (const action of ["save", "submit"])
+    await assert.rejects(run("s", "q", action, { ...b, revision: 8 }), { status: 409 });
+  const resumed = await run("s", "q", "start");
+  const next = { ...b, baseRevision: resumed.revision };
+  await run("s", "q", "save", { ...next, revision: 6 });
+  await assert.rejects(run("s", "q", "save", { ...a, revision: 7 }), { status: 409 });
+  await run("s", "q", "submit", { ...next, revision: 8 });
+  assert.equal((await results("s", id)).score, 1);
+});
+
+test("confidence is ignored on skips, including old checkpoints and cleared answers", () => {
+  for (const confidence of ["Sure", "Guess"]) {
+    const s = checkpoint(start(), { revision: 1, confidence: { a: confidence }, answers: { a: 0 } }, 1100);
+    assert.equal(grade(s, 1200).attempt.analysis["wrong" + confidence], 1);
+    const cleared = checkpoint(s, { revision: 2, confidence: { a: confidence }, answers: {} }, 1300);
+    assert.deepEqual(cleared.progress.confidence, {});
+    cleared.progress.confidence.a = confidence;
+    assert.equal(grade(cleared, 1400).attempt.analysis["wrong" + confidence], 0);
+  }
+});

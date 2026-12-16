@@ -65,8 +65,22 @@ const pool = [
     "Physical",
     "Ethernet frames use MAC addresses.",
   ],
-  ["How many bits are in an IPv4 address?", "32", "16", "48", "128", "IPv4 uses four octets."],
-  ["What is the default HTTPS port?", "443", "21", "22", "80", "HTTPS normally uses port 443."],
+  [
+    "How many bits are in an IPv4 address?",
+    "32",
+    "16",
+    "48",
+    "128",
+    "IPv4 uses four octets.",
+  ],
+  [
+    "What is the default HTTPS port?",
+    "443",
+    "21",
+    "22",
+    "80",
+    "HTTPS normally uses port 443.",
+  ],
   [
     "What identifies an application endpoint in TCP?",
     "Port",
@@ -122,7 +136,7 @@ export const getApp = () => ({ options: {} }),
 export const loadFaceDetectionModel = async () => false,
   detectFaces = async () => [],
   analyzeSuspiciousActivity = () => ({});
-const subjects = [
+let subjects = [
   {
     id: "cs",
     name: "Computer networks",
@@ -132,10 +146,21 @@ const subjects = [
     createdAt: now - day * 30,
   },
 ];
-const units = {
-  cs: [{ id: "unit", name: "Network basics", content: "IP addresses, TCP and DNS", unitNumber: 1 }],
+let units = {
+  cs: [
+    {
+      id: "unit",
+      name: "Network basics",
+      content: "IP addresses, TCP and DNS",
+      unitNumber: 1,
+    },
+  ],
 };
-const quizzes = ["Network fundamentals", "Internet protocols", "Routing practice"].map((title, i) => ({
+let quizzes = [
+  "Network fundamentals",
+  "Internet protocols",
+  "Routing practice",
+].map((title, i) => ({
   id: "q" + i,
   title,
   topic: "Computer networks",
@@ -147,7 +172,7 @@ const quizzes = ["Network fundamentals", "Internet protocols", "Routing practice
   deadline: now + day * (i + 1),
   status: i === 2 ? "draft" : "published",
 }));
-const attempts = people.slice(0, 10).map((u, i) => ({
+let attempts = people.slice(0, 10).map((u, i) => ({
   id: id(),
   studentId: u.id,
   quizId: "q0",
@@ -159,20 +184,32 @@ const attempts = people.slice(0, 10).map((u, i) => ({
   suspiciousActivity: i === 2,
   activityCount: i === 2 ? 6 : 0,
 }));
-const data = {
+let data = {
   users,
   quizzes,
   attempts,
   announcements: [],
-  studyGroups: [{ id: "group", name: "Networks study group", createdBy: "student", createdAt: now }],
+  studyGroups: [
+    {
+      id: "group",
+      name: "Networks study group",
+      createdBy: "student",
+      createdAt: now,
+    },
+  ],
 };
 for (const q of quizzes)
-  data["quizzes/" + q.id + "/questions"] = Array.from({ length: 8 }, (_, i) => question(i));
+  data["quizzes/" + q.id + "/questions"] = Array.from({ length: 8 }, (_, i) =>
+    question(i),
+  );
 const rows = (ref) => (data[ref.path] ??= []);
 const listeners = new Set(),
   notify = () => listeners.forEach((fn) => fn());
 export const collection = (_, ...parts) => ({ path: parts.join("/") }),
-  doc = (_, ...parts) => ({ path: parts.slice(0, -1).join("/"), id: parts.at(-1) });
+  doc = (_, ...parts) => ({
+    path: parts.slice(0, -1).join("/"),
+    id: parts.at(-1),
+  });
 export const serverTimestamp = () => Date.now(),
   where = (key, op, value) => (a) =>
     a.filter((r) =>
@@ -182,20 +219,42 @@ export const serverTimestamp = () => Date.now(),
           ? value.includes(r[key])
           : r[key] === value,
     ),
-  orderBy = (key, dir) => (a) => a.sort((x, y) => (x[key] - y[key]) * (dir === "desc" ? -1 : 1)),
+  orderBy = (key, dir) => (a) =>
+    a.sort((x, y) => (x[key] - y[key]) * (dir === "desc" ? -1 : 1)),
   limit = (n) => (a) => a.slice(0, n),
   query = (ref, ...ops) => ({ ...ref, ops });
 function snapshot(ref) {
   if (ref.id) {
     let value = rows(ref).find((v) => v.id === ref.id);
-    if (value && ref.path === "quizzes" && sessions.has(ref.id)) {
-      value = { ...value, practiceEndsAt: sessions.get(ref.id).endsAt };
+    if (
+      activeRoom?.role === "student" &&
+      ref.path === "quizzes" &&
+      value?.status !== "published"
+    )
+      value = undefined;
+    if (value && ref.path === "quizzes" && sessions.has(sessionKey(ref.id))) {
+      value = {
+        ...value,
+        practiceEndsAt: sessions.get(sessionKey(ref.id)).endsAt,
+      };
     }
-    return { id: ref.id, ref, exists: () => !!value, data: () => value && structuredClone(value) };
+    return {
+      id: ref.id,
+      ref,
+      exists: () => !!value,
+      data: () => value && structuredClone(value),
+    };
   }
-  const list = (ref.ops || []).reduce((a, fn) => fn(a), [...rows(ref)]);
+  let list = (ref.ops || []).reduce((a, fn) => fn(a), [...rows(ref)]);
+  if (activeRoom?.role === "student" && ref.path === "quizzes")
+    list = list.filter((q) => q.status === "published");
   const docs = list.map((v) => snapshot({ path: ref.path, id: v.id }));
-  return { docs, empty: !docs.length, size: docs.length, forEach: (fn) => docs.forEach(fn) };
+  return {
+    docs,
+    empty: !docs.length,
+    size: docs.length,
+    forEach: (fn) => docs.forEach(fn),
+  };
 }
 export const getDocs = async (ref) => snapshot(ref),
   getDoc = getDocs;
@@ -210,7 +269,12 @@ function write(ref, value, merge) {
     i = list.findIndex((v) => v.id === ref.id);
   if (value === null) {
     if (i >= 0) list.splice(i, 1);
-  } else list[i < 0 ? list.length : i] = { ...(merge && list[i]), ...value, id: ref.id };
+  } else
+    list[i < 0 ? list.length : i] = {
+      ...(merge && list[i]),
+      ...value,
+      id: ref.id,
+    };
   notify();
   return ref;
 }
@@ -227,58 +291,156 @@ export function writeBatch() {
     commit: async () => ops.forEach((fn) => fn()),
   };
 }
-const sessions = new Map(),
+let sessions = new Map(),
   timers = new Map(),
   reviews = new Map(),
   drafts = new Map();
 
-function finish(s, time) {
+const snapshots = new Map();
+// Build independent classroom snapshots from fictional records only.
+const tourBase = structuredClone({ data, quizzes, attempts, subjects, units });
+export function seedPracticeRoom(id, offset, count, teacher) {
+  const snapshot = structuredClone(tourBase);
+  snapshot.attempts.splice(count);
+  snapshot.attempts.splice(0, offset);
+  snapshot.quizzes.splice(offset ? 2 : 3);
+  for (const q of [...snapshot.quizzes, ...snapshot.subjects])
+    q.createdBy = teacher;
+  for (const a of snapshot.attempts) a.teacherId = teacher;
+  snapshots.set(id, {
+    ...snapshot,
+    sessions: new Map(),
+    drafts: new Map(),
+    reviews: new Map(),
+  });
+  return { quizzes: snapshot.quizzes, attempts: snapshot.attempts };
+}
+let activeRoom = null;
+export function changePracticeRoom(room, roster = [], notices = []) {
+  for (const timer of timers.values()) clearTimeout(timer);
+  timers.clear();
+  snapshots.set(activeRoom?.id || "default", {
+    data,
+    quizzes,
+    attempts,
+    subjects,
+    units,
+    sessions,
+    drafts,
+    reviews,
+  });
+  const key = room?.id || "default";
+  const old = snapshots.get(key);
+  if (old)
+    ({ data, quizzes, attempts, subjects, units, sessions, drafts, reviews } =
+      old);
+  else {
+    quizzes = [];
+    attempts = [];
+    subjects = [];
+    units = {};
+    sessions = new Map();
+    drafts = new Map();
+    reviews = new Map();
+    data = { quizzes, attempts, users: [], announcements: [], studyGroups: [] };
+  }
+  activeRoom = room;
+  if (room) {
+    data.users = roster;
+    for (const asset of [...quizzes, ...subjects])
+      asset.createdBy = room.teacher;
+    data.announcements = notices;
+  }
+  for (const session of sessions.values())
+    scheduleDeadline(session.quizId, session.id);
+}
+export function practiceRecords() {
+  return { attempts, quizzes, activeExams: [...sessions.values()] };
+}
+
+const sessionKey = (qid, uid = activeRoom?.actorId || "student") =>
+  JSON.stringify([uid, qid]);
+function recordGrade(s, time, store) {
   const result = grade(s, time);
-  attempts.push({ ...result.attempt, id: s.id });
-  reviews.set(s.id, { ...result.attempt, ...result.review });
-  clearTimeout(timers.get(s.quizId));
-  timers.delete(s.quizId);
-  sessions.delete(s.quizId);
+  const attempt = { ...result.attempt, id: s.id };
+  store.attempts.push(attempt);
+  store.reviews.set(s.id, { ...result.attempt, ...result.review });
+  store.sessions.delete(sessionKey(s.quizId, s.studentId));
+  return attempt;
+}
+// A classroom that is no longer on screen still owns its deadlines.
+export function expirePracticeRooms(sync) {
+  const now = Date.now();
+  for (const [cid, stored] of snapshots) {
+    if (cid === "default" || cid === activeRoom?.id) continue;
+    for (const exam of stored.sessions.values()) {
+      if (exam.endsAt <= now) sync(cid, exam, recordGrade(exam, now, stored));
+    }
+  }
+}
+function finish(s, time) {
+  const key = sessionKey(s.quizId, s.studentId);
+  recordGrade(s, time, { attempts, reviews, sessions });
+  clearTimeout(timers.get(key));
+  timers.delete(key);
   notify();
   return { resultId: s.id };
 }
-
-// Role switches unmount the exam screen. Keep its deadline running in the store
-// and always grade the most recent checkpoint, not the initial session.
 function scheduleDeadline(quizId, attemptId) {
-  const current = sessions.get(quizId);
-  if (!current || current.id !== attemptId) return;
+  const current = [...sessions.values()].find(
+    (s) => s.id === attemptId && s.quizId === quizId,
+  );
+  if (!current) return;
   const t = Date.now();
   if (t >= current.endsAt) return finish(current, t);
   timers.set(
-    quizId,
-    setTimeout(() => scheduleDeadline(quizId, attemptId), Math.min(current.endsAt - t, 2147483647)),
+    sessionKey(quizId, current.studentId),
+    setTimeout(
+      () => scheduleDeadline(quizId, attemptId),
+      Math.min(current.endsAt - t, 2147483647),
+    ),
   );
 }
-
 export async function examRequest(quizId, action, input = {}) {
   const t = Date.now();
-  let s = sessions.get(quizId);
+  if (activeRoom && activeRoom.role !== "student")
+    throw Error("Open this quiz as an enrolled student.");
+  const student = activeRoom?.actorId || "student";
+  const sessionId = sessionKey(quizId, student);
+  let s = sessions.get(sessionId);
   const completed = attempts.find(
-    (a) => a.quizId === quizId && a.studentId === "student" && a.reviewAfter,
+    (a) => a.quizId === quizId && a.studentId === student && a.reviewAfter,
   );
   if (completed && quizzes.find((q) => q.id === quizId)?.singleAttempt)
     return { resultId: completed.id };
-  if (input.id && reviews.get(input.id)?.quizId === quizId) return { resultId: input.id };
+  if (
+    input.id &&
+    reviews.get(input.id)?.quizId === quizId &&
+    reviews.get(input.id)?.studentId === student
+  )
+    return { resultId: input.id };
   if (!s && action === "start") {
+    if (input.id) throw Error("This attempt is no longer available. Check your results.");
+    if (
+      activeRoom &&
+      quizzes.find((q) => q.id === quizId)?.singleAttempt &&
+      !activeRoom.eligible
+    )
+      throw Error("Ask the teacher to add your email to the exam roster.");
     s = begin(
       quizzes.find((q) => q.id === quizId),
       structuredClone(data["quizzes/" + quizId + "/questions"] || []),
-      "student",
+      student,
       id(),
       t,
     );
   }
-  if (!s || (action !== "start" && input.id !== s.id)) throw Error("Restart the practice quiz.");
+  if (!s || (action !== "start" && input.id !== s.id))
+    throw Error("Restart the practice quiz.");
   s = checkpoint(s, input, t);
-  sessions.set(quizId, s);
+  sessions.set(sessionId, s);
   if (action === "submit" || t >= s.endsAt) return finish(s, t);
-  if (!timers.has(quizId)) {
+  if (!timers.has(sessionId)) {
     const expired = scheduleDeadline(quizId, s.id);
     if (expired) return expired;
   }
@@ -290,13 +452,28 @@ export async function apiFetch(path, options = {}) {
   const method = options.method || "GET";
   if (service === "exams" && key === "results" && reviews.has(action)) {
     const r = reviews.get(action);
-    return r.reviewAfter > Date.now() ? { ...r, questions: [], answers: {}, reviewPending: true } : r;
+    if (
+      activeRoom &&
+      (activeRoom.role !== "student" || r.studentId !== activeRoom.actorId)
+    )
+      throw Error("Result unavailable.");
+    return r.reviewAfter > Date.now()
+      ? { ...r, questions: [], answers: {}, reviewPending: true }
+      : r;
   }
   if (service === "subjects") {
     if (!key && method === "POST") {
       const subjectId = id();
-      subjects.push({ ...body, id: subjectId, createdBy: "teacher", createdAt: Date.now() });
-      units[subjectId] = (body.units || []).map((unit) => ({ ...unit, id: id() }));
+      subjects.push({
+        ...body,
+        id: subjectId,
+        createdBy: activeRoom?.teacher || "teacher",
+        createdAt: Date.now(),
+      });
+      units[subjectId] = (body.units || []).map((unit) => ({
+        ...unit,
+        id: id(),
+      }));
       return { subjectId };
     }
     if (!key || key === "all") return { subjects: [...subjects] };
@@ -305,7 +482,9 @@ export async function apiFetch(path, options = {}) {
       return {
         subject: subjects.find((x) => x.id === key),
         units: list,
-        quizzes: quizzes.filter((q) => q.subjectId === key && q.status !== "draft"),
+        quizzes: quizzes.filter(
+          (q) => q.subjectId === key && q.status !== "draft",
+        ),
       };
     if (action === "units" && method === "GET") return { units: [...list] };
     if (action === "units" && method === "POST") {
@@ -328,7 +507,10 @@ export async function apiFetch(path, options = {}) {
   if (service === "ai" && key === "drafts")
     return { drafts: [...drafts.values()].filter((q) => q.quizId === action) };
   if (service === "ai" && key === "generate-quiz") {
-    const questions = Array.from({ length: Math.min(50, body.count || 5) }, (_, i) => question(i));
+    const questions = Array.from(
+      { length: Math.min(50, body.count || 5) },
+      (_, i) => question(i),
+    );
     for (const q of questions) drafts.set(q.id, { ...q, quizId: body.quizId });
     return { questions };
   }
@@ -337,7 +519,10 @@ export async function apiFetch(path, options = {}) {
     for (const { draftId, edits } of body.questions || [body]) {
       const q = drafts.get(draftId);
       if (!q) continue;
-      await addDoc(collection(db, "quizzes", body.quizId, "questions"), { ...q, ...edits });
+      await addDoc(collection(db, "quizzes", body.quizId, "questions"), {
+        ...q,
+        ...edits,
+      });
       ids.push({ draftId });
       drafts.delete(draftId);
     }
@@ -349,7 +534,8 @@ export async function apiFetch(path, options = {}) {
   }
   if (key === "tutor") {
     const message =
-      body.explanation || "Practice mode uses sample questions. Sign in to use the live AI tutor.";
+      body.explanation ||
+      "Practice mode uses sample questions. Sign in to use the live AI tutor.";
     return { answer: message, response: message, reply: message };
   }
   throw Error("This feature requires a live account. No data was sent.");
