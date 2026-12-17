@@ -3,6 +3,8 @@ import { apiFetch } from "../../services/api";
 import { Link, useSearchParams } from "react-router-dom";
 import Workspace from "./Workspace";
 import AITutor from "../../components/AITutor";
+import QuestionPractice from "../../components/QuestionPractice";
+import { missedQuestions } from "../../utils/questionTools";
 import { answerStatus, scoreOf, percent } from "../../utils/assessment";
 import { date } from "./workspaceTools";
 
@@ -19,6 +21,7 @@ function AttemptResult({ id, retry }) {
   const [state, set] = useState(null);
   const [issue, fail] = useState("");
   const [filter, choose] = useState("All");
+  const [practicing, practice] = useState(false);
   useEffect(() => {
     if (!id) return;
     let live = true;
@@ -53,6 +56,7 @@ function AttemptResult({ id, retry }) {
     );
   const { answers = {}, score, total, quizTitle } = state;
   const questions = state.reviewPending ? [] : state.questions || [];
+  const missed = missedQuestions(state);
   const rows = questions.map((q, i) => ({ q, i, status: answerStatus(q, answers) }));
   const visible = filter === "All" ? rows : rows.filter((r) => r.status === filter);
   const percentage = scoreOf(state);
@@ -86,7 +90,18 @@ function AttemptResult({ id, retry }) {
         </Link>
       </section>
       <section className="paper">
-        <h2>Answer review</h2>
+        <div className="spread">
+          <h2>Answer review</h2>
+          {missed.length > 0 && (
+            <button className="outline" onClick={() => practice(true)}>
+              Practice missed questions ({missed.length})
+            </button>
+          )}
+        </div>
+        {practicing && missed.length > 0 && (
+          <QuestionPractice questions={missed} title={quizTitle || "Missed questions"}
+            close={() => practice(false)} />
+        )}
         {state.reviewPending ? (
           <div className="spread">
             <p>Review opens {date(state.reviewAfter, { dateStyle: "medium", timeStyle: "short" })}.</p>

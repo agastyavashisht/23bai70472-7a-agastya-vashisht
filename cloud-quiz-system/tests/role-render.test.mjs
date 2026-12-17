@@ -26,6 +26,31 @@ test("render the owner directory and classroom screens with the correct user and
     "/src/pages/Workspaces/Institution.jsx",
   );
   await prepareCollege();
+  const { default: Practice } = await server.ssrLoadModule(
+    "/src/components/QuestionPractice.jsx",
+  );
+  const { QuestionForm } = await server.ssrLoadModule(
+    "/src/pages/Teacher/EditQuiz.jsx",
+  );
+  const sample = {
+    id: "sample",
+    questionText: "Select a transport protocol",
+    options: ["TCP", "IP"],
+    correctIndex: 0,
+    explanation: "TCP provides reliable delivery.",
+  };
+  for (const preview of [true, false]) {
+    const markup = renderToString(
+      h(Practice, { questions: [sample], preview, title: "Networking" }),
+    );
+    assert.match(markup, preview ? /Teacher preview/ : /Personal practice/);
+    assert.match(markup, /Check answer/);
+    assert.doesNotMatch(
+      markup,
+      /TCP provides reliable delivery|Correct answer|Submit exam/,
+    );
+  }
+  assert.match(renderToString(h(QuestionForm)), /Answer explanation/);
   const school = async (id) =>
     (await run(user(id), { action: "home" })).spaces[0];
   const directory = renderToString(
@@ -33,6 +58,49 @@ test("render the owner directory and classroom screens with the correct user and
   );
   assert.equal((directory.match(/>Teach class/g) || []).length, 1);
   assert.equal((directory.match(/>Manage</g) || []).length, 3);
+  const { QuizStart, HomeSpaces, ReviewQueue } = await server.ssrLoadModule(
+    "/src/pages/Workspaces/QuickTasks.jsx",
+  );
+  const ownerSpace = await school("owner");
+  const ownerPicker = renderToString(h(QuizStart, { space: ownerSpace }));
+  assert.match(ownerPicker, /Network systems/);
+  assert.doesNotMatch(ownerPicker, /Computer networks|Internet protocols/);
+  assert.match(ownerPicker, /Generate from syllabus/);
+  const teacherPicker = renderToString(
+    h(QuizStart, { space: await school("teacher") }),
+  );
+  assert.match(teacherPicker, /Computer networks/);
+  assert.doesNotMatch(teacherPicker, /Network systems/);
+  assert.equal((teacherPicker.match(/<button disabled/g) || []).length, 2);
+  const learnerHome = renderToString(
+    h(HomeSpaces, { data: { spaces: [await school("student")] } }),
+  );
+  assert.match(learnerHome, /Exams/);
+  assert.doesNotMatch(learnerHome, /Review institutions|Invite teacher|Manage/);
+  const pendingRoom = {
+    ...ownerSpace.rooms[0],
+    roster: ["waiting@example.edu"],
+  };
+  const enrollment = renderToString(
+    h(CollegeClasses, {
+      space: { ...ownerSpace, rooms: [pendingRoom] },
+    }),
+  );
+  assert.match(enrollment, /waiting to join/);
+  assert.doesNotMatch(enrollment, /waiting@example.edu/);
+  const queue = renderToString(
+    h(
+      ReviewQueue,
+      {
+        entries: [
+          { id: "a", name: "Verified", kind: "institute", state: "active" },
+          { id: "b", name: "Requested", kind: "institute", state: "pending" },
+        ],
+      },
+      (entry) => h("div", { key: entry.id }, entry.name),
+    ),
+  );
+  assert.match(queue, /Requested.*Verified/);
   const { ExamRow } = await server.ssrLoadModule(
     "/src/pages/Workspaces/ExamOverview.jsx",
   );
@@ -51,6 +119,20 @@ test("render the owner directory and classroom screens with the correct user and
       }),
     );
   assert.match(row("student"), /Review &amp; start/);
+  const resultOnly = renderToString(
+    h(ExamRow, {
+      item: {
+        role: "student",
+        title: "Retake",
+        room: { name: "Math" },
+        state: "Open",
+        resultId: "r",
+      },
+      resultsOnly: true,
+    }),
+  );
+  assert.match(resultOnly, /View result/);
+  assert.doesNotMatch(resultOnly, /Try again|Review &amp; start/);
   assert.match(
     row("student", { endsAt: 2000, state: "In progress" }),
     /Resume exam/,

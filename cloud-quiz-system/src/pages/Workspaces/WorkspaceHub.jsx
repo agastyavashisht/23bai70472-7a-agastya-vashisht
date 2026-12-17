@@ -28,6 +28,8 @@ import { useStudentTheme } from "../Student/workspaceTools";
 import "../../styles/hub.css";
 import { recentClass, rememberClass } from "./recentClass";
 import { initialWorkspace, leadName } from "./directory.js";
+import { landingTab, teachingRooms } from "./tasks";
+import { QuizStart, ReviewQueue, HomeSpaces } from "./QuickTasks";
 import ExamOverview from "./ExamOverview";
 import EdCue from "../../components/EdCue";
 
@@ -99,13 +101,20 @@ export default function WorkspaceHub({
     [status, say] = useState("");
   const [selected, pick] = useState(""),
     [cid, choose] = useState(""),
-    [tab, view] = useState("classes");
+    [chosenTab, view] = useState("");
   const [code, enter] = useState(invitation),
     [invite, confirmInvite] = useState(null);
   const [panel, show] = useState(invitation ? "join" : "");
+  const [initialAccess, setInitialAccess] = useState("");
+  function manageRoom(id, access = "") {
+    setInitialAccess(access);
+    choose(id);
+  }
   const lock = useRef(false);
   const dialog = useRef(null);
   const space = data?.spaces.find((s) => s.id === selected);
+  const tab = chosenTab || landingTab(space);
+  const canCreateQuiz = space && teachingRooms(space).length > 0;
   const recent = recentClass(data?.spaces, accountId, recentStorage);
   function open(room, path) {
     try {
@@ -124,10 +133,10 @@ export default function WorkspaceHub({
   const [typedName, typeName] = useState("");
   const trash = data?.trash || [];
   const inTrash = selected === "trash";
-  function select(id, roomId = "") {
+  function select(id, roomId = "", nextTab = "") {
     pick(id);
-    choose(roomId);
-    view("classes");
+    manageRoom(roomId);
+    view(roomId ? "classes" : nextTab);
     show("");
     fail("");
     say("");
@@ -200,6 +209,7 @@ export default function WorkspaceHub({
       set(refreshed);
       if (action === "deleteWorkspace" || action === "deleteClass")
         select("trash");
+      else if (action === "invite") select(space.id, "", "staff");
       else if (out.wid) select(out.wid, out.cid);
       else if (space && !refreshed.spaces.some((s) => s.id === space.id))
         select("");
@@ -225,6 +235,7 @@ export default function WorkspaceHub({
     show("confirm");
   }
   const title = {
+    quiz: "Create a quiz",
     personal: "Create a teaching workspace",
     institute: "Set up an institution",
     join: "Join with an invitation",
@@ -396,7 +407,7 @@ export default function WorkspaceHub({
             <>
               <small>EdCue</small>
               <h1>
-                {recent || data.legacy
+                {recent || data.legacy || data.spaces.length || data.platform
                   ? "Welcome back"
                   : "Where would you like to start?"}
               </h1>
@@ -422,52 +433,50 @@ export default function WorkspaceHub({
                   Open {data.legacy} dashboard <FiArrowRight />
                 </a>
               )}
-              <p>
-                Use one account for your classes and institutions. You can
-                switch anytime.
-              </p>
-              <div className="hubList choices">
-                {[
-                  [
-                    "join",
-                    FiBookOpen,
-                    "Join a class",
-                    "Enter a class code or accept a teacher invitation.",
-                  ],
-                  [
-                    "personal",
-                    FiPlus,
-                    "Teach independently",
-                    "Create a private workspace and invite your first class.",
-                  ],
-                  [
-                    "institute",
-                    FiLayers,
-                    "Set up an institution",
-                    "Manage teachers, departments and class rosters.",
-                  ],
-                ]
-                  .sort(([a], [b]) =>
-                    teacherFirst
-                      ? Number(b === "personal") - Number(a === "personal")
-                      : 0,
-                  )
-                  .map(([key, Icon, name, text]) => (
-                    <button key={key} onClick={() => show(key)}>
-                      <i>{createElement(Icon)}</i>
-                      <span>
-                        <b>{name}</b>
-                        <p>{text}</p>
-                      </span>
-                      <FiArrowRight />
-                    </button>
-                  ))}
-              </div>
-              {data.platform && (
-                <button onClick={() => select("platform")}>
-                  Review institutions <FiArrowRight />
-                </button>
-              )}
+              <HomeSpaces data={data} select={select} />
+              <details
+                className="setupChoices"
+                open={!data.spaces.length && !data.platform}
+              >
+                <summary>Join a class or create a workspace</summary>
+                <div className="hubList choices">
+                  {[
+                    [
+                      "join",
+                      FiBookOpen,
+                      "Join a class",
+                      "Enter a class code or accept a teacher invitation.",
+                    ],
+                    [
+                      "personal",
+                      FiPlus,
+                      "Teach independently",
+                      "Create a private workspace and invite your first class.",
+                    ],
+                    [
+                      "institute",
+                      FiLayers,
+                      "Set up an institution",
+                      "Manage teachers, departments and class rosters.",
+                    ],
+                  ]
+                    .sort(([a], [b]) =>
+                      teacherFirst
+                        ? Number(b === "personal") - Number(a === "personal")
+                        : 0,
+                    )
+                    .map(([key, Icon, name, text]) => (
+                      <button key={key} onClick={() => show(key)}>
+                        <i>{createElement(Icon)}</i>
+                        <span>
+                          <b>{name}</b>
+                          <p>{text}</p>
+                        </span>
+                        <FiArrowRight />
+                      </button>
+                    ))}
+                </div>
+              </details>
             </>
           )}
           {inTrash && (
@@ -481,7 +490,7 @@ export default function WorkspaceHub({
           {platform && data?.platform && (
             <>
               <small>Platform admin</small>
-              <h1>Institutions</h1>
+              <h1>Workspace overview</h1>
               <p>
                 Verify each representative independently before activating their
                 workspace. Individual teachers can start without approval.
@@ -503,72 +512,68 @@ export default function WorkspaceHub({
                   Personal
                 </span>
               </div>
-              <div className="hubList">
-                {data.platform
-                  .filter((s) => s.kind === "institute")
-                  .map((s) => (
-                    <div className="hubRow" key={s.id}>
-                      <span>
-                        <b>{s.name}</b>
+              <ReviewQueue entries={data.platform}>
+                {(s) => (
+                  <div className="hubRow" key={s.id}>
+                    <span>
+                      <b>{s.name}</b>
+                      <p>
+                        {s.email} · {s.state}
+                        {s.createdAt ? " · " + date(s.createdAt) : ""}
+                      </p>
+                    </span>
+                    <div className="actions">
+                      {s.canReview === false && (
                         <p>
-                          {s.email} · {s.state}
+                          A different platform admin must review your
+                          institution.
                         </p>
-                      </span>
-                      <div className="actions">
-                        {s.canReview === false && (
-                          <p>
-                            A different platform admin must review your
-                            institution.
-                          </p>
-                        )}
-                        {s.canReview !== false && s.state !== "active" && (
+                      )}
+                      {s.canReview !== false && s.state !== "active" && (
+                        <button
+                          onClick={() =>
+                            confirm(
+                              "Activate institution?",
+                              s.email +
+                                " will manage " +
+                                s.name +
+                                ". Confirm you verified their authority.",
+                              "review",
+                              { wid: s.id, state: "active" },
+                            )
+                          }
+                        >
+                          Activate
+                        </button>
+                      )}
+                      {s.canReview !== false &&
+                        ["active", "pending"].includes(s.state) && (
                           <button
                             onClick={() =>
                               confirm(
-                                "Activate institution?",
-                                s.email +
-                                  " will manage " +
-                                  s.name +
-                                  ". Confirm you verified their authority.",
+                                s.state === "active"
+                                  ? "Suspend institution?"
+                                  : "Decline request?",
+                                s.name +
+                                  " will be unavailable to all its members. Check for ongoing exams first.",
                                 "review",
-                                { wid: s.id, state: "active" },
+                                {
+                                  wid: s.id,
+                                  state:
+                                    s.state === "active"
+                                      ? "suspended"
+                                      : "declined",
+                                },
                               )
                             }
                           >
-                            Activate
+                            {s.state === "active" ? "Suspend" : "Decline"}
                           </button>
                         )}
-                        {s.canReview !== false &&
-                          ["active", "pending"].includes(s.state) && (
-                            <button
-                              onClick={() =>
-                                confirm(
-                                  s.state === "active"
-                                    ? "Suspend institution?"
-                                    : "Decline request?",
-                                  s.name +
-                                    " will be unavailable to all its members. Check for ongoing exams first.",
-                                  "review",
-                                  {
-                                    wid: s.id,
-                                    state:
-                                      s.state === "active"
-                                        ? "suspended"
-                                        : "declined",
-                                  },
-                                )
-                              }
-                            >
-                              {s.state === "active" ? "Suspend" : "Decline"}
-                            </button>
-                          )}
-                      </div>
                     </div>
-                  ))}
-              </div>
-              {!data.platform.some((s) => s.kind === "institute") && (
-                <p>No institutional requests yet.</p>
-              )}
+                  </div>
+                )}
+              </ReviewQueue>
             </>
           )}
           {space && (
@@ -587,31 +592,32 @@ export default function WorkspaceHub({
                   <h1>{space.name}</h1>
                 </span>
                 <div className="actions">
-                  {owner && !room && space.state !== "suspended" && (
-                    <button
-                      className="danger"
-                      disabled={busy}
-                      onClick={() =>
-                        confirm(
-                          "Delete workspace?",
-                          "Members will lose access to this workspace and all its classes. You can restore it from Trash with rosters and results intact. All current invitations and class codes will stop working.",
-                          "deleteWorkspace",
-                          { wid: space.id },
-                          space.name,
-                        )
-                      }
-                    >
-                      <FiTrash2 /> Delete workspace
-                    </button>
-                  )}
-                  {joinButton}
+                  {ownerTools &&
+                    !room &&
+                    space.state === "active" &&
+                    tab === "classes" && (
+                      <button onClick={() => show("invite")}>
+                        <FiUsers /> Invite teacher
+                      </button>
+                    )}
+                  {(!teach || !space.rooms.length) && joinButton}
                   {teach && space.state === "active" && (
                     <button
-                      className="mainAction"
+                      className={
+                        canCreateQuiz && !ownerTools ? "" : "mainAction"
+                      }
                       onClick={() => show("class")}
                     >
                       <FiPlus />
                       New class
+                    </button>
+                  )}
+                  {canCreateQuiz && (!room || room.role === "teacher") && (
+                    <button
+                      className={ownerTools ? "" : "mainAction"}
+                      onClick={() => show("quiz")}
+                    >
+                      <FiPlus /> Create quiz
                     </button>
                   )}
                 </div>
@@ -636,7 +642,18 @@ export default function WorkspaceHub({
                     {[
                       ["classes", "Classes"],
                       ["exams", "Exams"],
-                      ...(ownerTools ? [["staff", "Teachers"]] : []),
+                      ...(ownerTools
+                        ? [
+                            [
+                              "staff",
+                              space.invites.length
+                                ? "Teachers · " +
+                                  space.invites.length +
+                                  " invited"
+                                : "Teachers",
+                            ],
+                          ]
+                        : []),
                       ...(teach ? [["reports", "Reports"]] : []),
                       ...(owner ? [["events", "Activity"]] : []),
                       ...(ownerTools ? [["policy", "Enrollment"]] : []),
@@ -694,7 +711,7 @@ export default function WorkspaceHub({
                         <CollegeClasses
                           key={space.id}
                           space={space}
-                          manage={choose}
+                          manage={manageRoom}
                           open={open}
                         />
                       ) : (
@@ -728,7 +745,9 @@ export default function WorkspaceHub({
                                     </span>
                                     <div className="actions">
                                       {c.people && (
-                                        <button onClick={() => choose(c.id)}>
+                                        <button
+                                          onClick={() => manageRoom(c.id)}
+                                        >
                                           Manage
                                         </button>
                                       )}
@@ -795,6 +814,7 @@ export default function WorkspaceHub({
                       ) : (
                         <ClassManager
                           key={room.id}
+                          initialAccess={initialAccess}
                           rosterOnly={space.rosterOnly}
                           {...{ room, act, show, ownerTools, confirm }}
                         />
@@ -874,7 +894,13 @@ export default function WorkspaceHub({
                       key={space.id}
                       rooms={space.rooms.filter((c) => c.people)}
                     >
-                      {(filtered) => <Reports rooms={filtered} />}
+                      {(filtered) => (
+                        <Reports
+                          rooms={filtered}
+                          open={open}
+                          manage={(id) => select(space.id, id)}
+                        />
+                      )}
                     </ClassFilters>
                   )}
                   {tab === "events" && owner && (
@@ -885,6 +911,33 @@ export default function WorkspaceHub({
                   )}
                 </>
               )}
+              {owner &&
+                !room &&
+                tab === "classes" &&
+                space.state !== "suspended" && (
+                  <details className="workspaceSettings">
+                    <summary>Workspace settings</summary>
+                    <p>
+                      Move this workspace and its classes to Trash. You can
+                      restore them later.
+                    </p>
+                    <button
+                      className="danger"
+                      disabled={busy}
+                      onClick={() =>
+                        confirm(
+                          "Delete workspace?",
+                          "Members will lose access to this workspace and all its classes. You can restore it from Trash with rosters and results intact. All current invitations and class codes will stop working.",
+                          "deleteWorkspace",
+                          { wid: space.id },
+                          space.name,
+                        )
+                      }
+                    >
+                      <FiTrash2 /> Delete workspace
+                    </button>
+                  </details>
+                )}
             </>
           )}
         </main>
@@ -914,7 +967,9 @@ export default function WorkspaceHub({
           </button>
         </div>
         {panel && warning}
-        {panel === "roster" ? (
+        {panel === "quiz" && space ? (
+          <QuizStart space={space} current={room} open={open} close={close} />
+        ) : panel === "roster" ? (
           <Roster
             existing={room.roster}
             busy={busy}
@@ -1190,9 +1245,17 @@ export function Trash({ items, confirm, select, busy }) {
   );
 }
 
-function ClassManager({ room, act, show, ownerTools, confirm, rosterOnly }) {
+function ClassManager({
+  room,
+  act,
+  show,
+  ownerTools,
+  confirm,
+  rosterOnly,
+  initialAccess,
+}) {
   const [search, filter] = useState("");
-  const [access, chooseAccess] = useState("");
+  const [access, chooseAccess] = useState(initialAccess);
   const { students, pending, eligible, visible, waiting } = rosterView(
     room,
     search,
@@ -1482,7 +1545,7 @@ function Roster({ upload, busy, existing }) {
   );
 }
 
-function Reports({ rooms }) {
+function Reports({ rooms, open, manage }) {
   const rows = rooms.map((r) => [
     r.name,
     r.department,
@@ -1532,6 +1595,28 @@ function Reports({ rooms }) {
               {totalLabel(r[3], "quiz", "quizzes")} ·{" "}
               {totalLabel(r[4], "attempt")} · {r[5]} flagged
             </span>
+            <div className="actions">
+              {rooms[i].role === "teacher" ? (
+                <>
+                  {r[5] > 0 && (
+                    <button
+                      onClick={() =>
+                        open(rooms[i], "teacher/reports?flagged=1")
+                      }
+                    >
+                      Review flagged
+                    </button>
+                  )}
+                  <button onClick={() => open(rooms[i], "teacher/reports")}>
+                    View report
+                  </button>
+                </>
+              ) : (
+                <button onClick={() => manage(rooms[i].id)}>
+                  Manage class
+                </button>
+              )}
+            </div>
           </div>
         ))}
       </div>

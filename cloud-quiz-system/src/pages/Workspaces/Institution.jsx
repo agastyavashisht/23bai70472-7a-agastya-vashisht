@@ -7,7 +7,7 @@ import {
   FiCheck,
   FiUsers,
 } from "react-icons/fi";
-import { exportCSV } from "./roster";
+import { exportCSV, rosterView } from "./roster";
 import { filterClasses, leadName } from "./directory.js";
 
 export function ClassFilters({ rooms, children }) {
@@ -71,6 +71,25 @@ export function ClassFilters({ rooms, children }) {
   );
 }
 
+function EnrollmentCount({ room, manage }) {
+  const { students, pending } = rosterView(room);
+  return (
+    <>
+      {students.length}
+      {pending.length > 0 && (
+        <p>
+          <button
+            className="textButton"
+            onClick={() => manage(room.id, "pending")}
+          >
+            {pending.length} waiting to join
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
 export function CollegeClasses({ space, manage, open }) {
   const rooms = space.rooms;
   const students = new Set(
@@ -121,7 +140,7 @@ export function CollegeClasses({ space, manage, open }) {
                     </td>
                     <td data-name="Lead teacher">{leadName(c)}</td>
                     <td data-name="Students">
-                      {c.people.filter((p) => p.role === "student").length}
+                      <EnrollmentCount room={c} manage={manage} />
                     </td>
                     <td data-name="Quizzes">{c.quizzes}</td>
                     <td>

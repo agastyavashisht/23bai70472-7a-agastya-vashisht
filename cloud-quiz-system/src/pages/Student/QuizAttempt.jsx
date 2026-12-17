@@ -13,6 +13,8 @@ import { FiClock, FiBookmark } from "react-icons/fi";
 import { date, useStudentTheme } from "./workspaceTools";
 import PracticeCamera from "./PracticeCamera";
 import { openPreview } from "../../utils/practiceCamera";
+import { questionMap } from "../../utils/questionTools";
+import "../../styles/practice.css";
 
 const practice = import.meta.env.MODE === "demo";
 
@@ -60,6 +62,7 @@ function Attempt({ quizId }) {
 
   const [index, setIndex] = useState(0);
   const [marked, setMarked] = useState({});
+  const [questionFilter, filterQuestions] = useState("all");
   const [review, setReview] = useState(false);
   const [dark] = useStudentTheme();
   const submittingRef = useRef(false);
@@ -457,7 +460,9 @@ function Attempt({ quizId }) {
       </div>
     );
   const q = questions[index];
-  const remaining = questions.filter((item) => answers[item.id] === undefined).length;
+  const groups = questionMap(questions, answers, marked);
+  const remaining = groups.unanswered.length;
+  const nextBlank = groups.unanswered.find((entry) => entry.index > index) || groups.unanswered[0];
   function go(next) {
     if (next === index && !review) window.scrollTo(0, 0);
     setIndex(next);
@@ -680,11 +685,22 @@ function Attempt({ quizId }) {
         <section className="paper navigator">
           <h2>Questions</h2>
           <p role="status">{sync}</p>
+          <progress value={questions.length - remaining} max={questions.length} aria-label="Answered questions" />
           <p>
             {questions.length - remaining} answered · {remaining} unanswered
           </p>
-          <div className="numbers">
-            {questions.map((item, i) => (
+          <div className="questionFilter" role="group" aria-label="Filter questions">
+            {[["all", "All"], ["unanswered", "Unanswered"], ["marked", "Marked"]].map(([key, text]) => (
+              <button key={key} aria-pressed={questionFilter === key} onClick={() => filterQuestions(key)}>
+                {text} ({groups[key].length})
+              </button>
+            ))}
+          </div>
+          {!groups[questionFilter].length && (
+            <p>{questionFilter === "marked" ? "No marked questions." : "All questions answered."}</p>
+          )}
+          <div className="numbers" key={questionFilter}>
+            {groups[questionFilter].map(({item, index: i}) => (
               <button
                 key={item.id}
                 onClick={() => go(i)}
@@ -702,6 +718,9 @@ function Attempt({ quizId }) {
               </button>
             ))}
           </div>
+          {nextBlank && (nextBlank.index !== index || showReview) && !locked && (
+            <button onClick={() => go(nextBlank.index)}>Next unanswered →</button>
+          )}
           {quizInfo.deadline && (
             <p>Due {date(quizInfo.deadline, { dateStyle: "medium", timeStyle: "short" })}</p>
           )}

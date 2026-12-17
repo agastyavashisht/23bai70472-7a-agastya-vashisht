@@ -425,6 +425,40 @@
 .hub .deptFilters :is(select,input){font-size:14px;height:42px;margin:0}
 .hub .deptFilters select{width:auto;max-width:100%}
 .hub .scheduleFilters {margin-top:18px}
+.hub .taskSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  gap: 6px;
+}
+.hub .taskSwitch button { padding: 8px 12px; }
+.hub .taskSwitch span { font-variant-numeric: tabular-nums; }
+.hub .taskSwitch button[aria-pressed="true"],
+.hub .hubRow button[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--green);
+  color: var(--green);
+}
+.hub .quizStart { margin-top: 18px; }
+.hub .quizStart .choices button { padding: 18px 14px; gap: 12px; }
+.hub .quizStart .choices b { font-size: 15px; }
+.hub .quizStart .choices p { margin-bottom: 0; }
+.hub .setupChoices summary,
+.hub .workspaceSettings summary {
+  cursor: pointer;
+  color: var(--green);
+  font-size: 14px;
+  padding-block: 12px;
+  font-weight: 600;
+}
+.hub .setupChoices[open] .choices { margin-top: 6px; }
+.hub .workspaceSettings { margin-top: 26px; border-top: 1px solid var(--line); }
+.hub .workspaceSettings p { margin-bottom: 12px; }
+.hub :is(button, summary, a):focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+@media (max-width: 540px) {
+  .hub .taskSwitch button { padding: 8px; gap: 4px; font-size: 13px; }
+  .hub .heading .actions { width: 100%; }
+}
 .hub .scheduleList .examInfo {flex:1 1 260px;min-width:0}
 .hub .examInfo b {font-size:17px}
 .hub .examInfo .examLine,.hub .examInfo .timeLeft {display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--sub);font-size:13px}

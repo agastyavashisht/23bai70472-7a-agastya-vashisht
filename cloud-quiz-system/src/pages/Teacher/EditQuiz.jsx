@@ -16,11 +16,17 @@ import {
 import { getTeacherSubjects } from "../../services/subjectService";
 import Desk, { Field } from "./Desk";
 import { at } from "../Student/workspaceTools";
+import QuestionPractice from "../../components/QuestionPractice";
+import { questionWarnings, usableQuestion } from "../../utils/questionTools";
 
 export function QuestionForm({ initial, onSave, cancel, busy }) {
   const [q, set] = useState(
     initial
-      ? { ...initial, correctIndex: Number(initial.correctIndex) }
+      ? {
+          ...initial,
+          correctIndex:
+            initial.correctIndex == null ? null : Number(initial.correctIndex),
+        }
       : { questionText: "", options: ["", "", "", ""], correctIndex: null },
   );
   function submit(e) {
@@ -70,14 +76,13 @@ export function QuestionForm({ initial, onSave, cancel, busy }) {
           />
         </div>
       ))}
-      {initial?.explanation != null && (
-        <Field
-          label="Explanation"
-          as="textarea"
-          value={q.explanation}
-          change={(v) => set({ ...q, explanation: v })}
-        />
-      )}
+      <Field
+        label="Answer explanation (optional)"
+        as="textarea"
+        placeholder="Explain the reasoning for students to read during answer review."
+        value={q.explanation || ""}
+        change={(v) => set({ ...q, explanation: v })}
+      />
       <div className="row">
         <button
           disabled={
@@ -148,6 +153,10 @@ export default function EditQuiz() {
   const [generated, setGenerated] = useState(false);
   const [deadline, setDeadline] = useState("");
   const [questions, set] = useState([]);
+  const [preview, setPreview] = useState(false);
+  const warnings = questionWarnings(questions);
+  const readyToPreview =
+    questions.length > 0 && questions.every(usableQuestion);
   const [edit, select] = useState(null);
   const [busy, block] = useState(false);
   useEffect(() => {
@@ -209,8 +218,8 @@ export default function EditQuiz() {
       };
       if (quizId) {
         if (publish) {
-          if (!questions.length || edit)
-            throw Error("Save your questions before publishing.");
+          if (!readyToPreview || edit)
+            throw Error("Complete and save your questions before publishing.");
           if (info.deadline && info.deadline <= Date.now())
             throw Error("Choose a future deadline.");
           await updateQuiz(quizId, {
@@ -367,7 +376,7 @@ export default function EditQuiz() {
                   <button
                     className="solid"
                     value="publish"
-                    disabled={busy || !!edit || !questions.length}
+                    disabled={busy || !!edit || !readyToPreview}
                   >
                     Publish quiz
                   </button>
@@ -422,6 +431,37 @@ export default function EditQuiz() {
                     </button>
                   )}
                 </div>
+                {quizId && questions.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={busy || !!edit || !readyToPreview}
+                      onClick={() => setPreview(true)}
+                    >
+                      Preview quiz
+                    </button>
+                    {edit && (
+                      <p>Save or cancel your question to preview the quiz.</p>
+                    )}
+                    {warnings.length > 0 && (
+                      <div className="questionWarnings" role="status">
+                        <strong>Check before publishing</strong>
+                        {warnings.map((text) => (
+                          <p key={text}>{text}</p>
+                        ))}
+                      </div>
+                    )}
+                    {preview && (
+                      <QuestionPractice
+                        preview
+                        questions={questions}
+                        title={title || "Quiz preview"}
+                        close={() => setPreview(false)}
+                      />
+                    )}
+                  </>
+                )}
                 {!quizId ? (
                   <p>
                     Save your quiz details first. You can then add

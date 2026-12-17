@@ -7,6 +7,7 @@ import {
   FiSearch,
 } from "react-icons/fi";
 import { examSchedule, filterExams } from "./examSchedule";
+import { examGroups } from "./tasks";
 
 const when = (ms) =>
   new Date(ms).toLocaleString(undefined, {
@@ -30,6 +31,7 @@ export default function ExamOverview({
   const [clock, tick] = useState(() => Date.now());
   const [search, query] = useState("");
   const [state, filter] = useState("");
+  const [group, switchGroup] = useState("all");
   const [roomId, choose] = useState("");
   const [review, pick] = useState(null);
   useEffect(() => {
@@ -66,8 +68,19 @@ export default function ExamOverview({
   if (response?.cycle !== cycle) return <p role="status">Loading exams…</p>;
   const now = response.at + Math.max(0, clock - response.received);
   const rows = examSchedule(space.rooms, response.items, now);
-  const visible = filterExams(rows, search, state, roomId);
-  const statuses = [...new Set(rows.map((r) => r.state).concat(state || []))];
+  const groups = examGroups(rows);
+  const student = space.role === "student";
+  const visible = filterExams(
+    student ? groups[group] : rows,
+    search,
+    state,
+    roomId,
+  );
+  const statuses = [
+    ...new Set(
+      (student ? groups[group] : rows).map((r) => r.state).concat(state || []),
+    ),
+  ];
   const selected =
     review &&
     rows.find((r) => r.cid === review.cid && r.quizId === review.quizId);
@@ -75,7 +88,7 @@ export default function ExamOverview({
     <>
       <div className="hubRow">
         <span>
-          <h2>Exam schedule</h2>
+          <h2>{student ? "My exams" : "Exam schedule"}</h2>
           <p>Updated {when(response.at)} · Times shown in your time zone</p>
         </span>
         <button onClick={refresh}>
@@ -95,6 +108,26 @@ export default function ExamOverview({
         </section>
       ) : (
         <>
+          {student && (
+            <div className="taskSwitch" role="group" aria-label="My exam views">
+              {[
+                ["all", "All exams"],
+                ["todo", "To take"],
+                ["results", "My results"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-pressed={group === key}
+                  onClick={() => {
+                    switchGroup(key);
+                    filter("");
+                  }}
+                >
+                  {label} <span>{groups[key].length}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <div className="deptFilters scheduleFilters">
             <div>
               <FiSearch aria-hidden="true" />
@@ -133,12 +166,19 @@ export default function ExamOverview({
           </div>
           {!visible.length ? (
             <section className="zero">
-              <p>No matching exams.</p>
+              <p>
+                {student && group === "todo" && !groups.todo.length
+                  ? "No exams to start or resume right now."
+                  : student && group === "results" && !groups.results.length
+                    ? "Your results will appear here after submission."
+                    : "No matching exams."}
+              </p>
               <button
                 onClick={() => {
                   query("");
                   filter("");
                   choose("");
+                  switchGroup("all");
                 }}
               >
                 Clear filters
@@ -150,6 +190,7 @@ export default function ExamOverview({
                 <ExamRow
                   key={JSON.stringify([item.cid, item.quizId])}
                   {...{ item, now, open, manage, pick }}
+                  resultsOnly={student && group === "results"}
                 />
               ))}
             </div>
@@ -228,7 +269,7 @@ export default function ExamOverview({
   );
 }
 
-export function ExamRow({ item, now, open, manage, pick }) {
+export function ExamRow({ item, now, open, manage, pick, resultsOnly }) {
   const {
     room,
     state,
@@ -288,13 +329,13 @@ export function ExamRow({ item, now, open, manage, pick }) {
             View result
           </button>
         )}
-        {student && state === "Open" && (
+        {student && state === "Open" && !resultsOnly && (
           <button className="mainAction" onClick={() => pick(item)}>
             {resultId ? "Try again" : "Review & start"}
             <FiArrowRight />
           </button>
         )}
-        {student && active && (
+        {student && active && !resultsOnly && (
           <button
             className="mainAction"
             onClick={() =>

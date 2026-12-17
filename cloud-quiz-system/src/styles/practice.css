@@ -1,0 +1,65 @@
+.student dialog.questionPractice {
+  width: min(580px, calc(100vw - 28px));
+  max-height: 89svh;
+  margin: auto;
+  padding: clamp(16px, 4vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.student dialog.questionPractice::backdrop {
+  background: rgba(8, 19, 17, 0.58);
+}
+.student .questionPractice h3 {
+  margin: 20px 0 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.student .questionPractice h3 small {
+  display: block;
+  margin-bottom: 8px;
+}
+.student .questionPractice progress,
+.student .navigator progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--primary);
+  display: block;
+  margin: 15px 0;
+}
+.student .questionPractice .answerNote,
+.student .questionWarnings {
+  margin: 14px 0;
+  padding: 14px;
+  border-left: 3px solid var(--primary);
+  background: var(--soft);
+  border-radius: 6px;
+}
+.student .questionPractice .spread:last-child {
+  margin-top: 20px;
+}
+.student .questionPractice .choice {
+  white-space: pre-wrap;
+}
+.student .questionPractice .choice:has(:disabled) {
+  cursor: default;
+}
+.student .navigator .questionFilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.student .questionFilter button {
+  padding: 6px 9px;
+  font-size: 13px;
+  min-height: 34px;
+}
+.student .questionFilter button[aria-pressed="true"] {
+  color: var(--on);
+  background: var(--primary);
+}

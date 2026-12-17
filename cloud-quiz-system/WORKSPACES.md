@@ -32,6 +32,23 @@ The preview uses fictional identities and sample AI output in one tab. Switch ac
 
 The original login screen comes first. After sign-in, use **Home** to return to the last class you opened on this device or select a different workspace. If the class is no longer accessible, the shortcut disappears. A pending invitation opens first so you can check the destination before joining.
 
+From **Home**, use **Classes** or **Exams** beside a workspace. To accept another invitation, expand **Join a class or create a workspace**.
+
+| Role | Quickest way to start |
+| --- | --- |
+| Student | Select your workspace. **My exams** opens when you have classes. Choose **To take** for unfinished or unattempted exams, or **My results** to review previous attempts. **All exams** includes practice retakes. |
+| Teacher | Choose **Create quiz**, select a class you teach and choose **Write questions** or **Generate from syllabus**. Under **Reports**, use **Review flagged** to see flagged attempts in your own class. |
+| Institute owner | Select **Invite teacher** beside the institution name. Under **Classes**, the number waiting to join opens that class's pending roster. Only classes you teach appear in your quiz picker. Find **Delete workspace** under **Workspace settings** below the class list. |
+| Platform admin | Choose **Awaiting review** to focus on pending institutions. Search by name or owner email. The oldest requests appear first. Another admin must review an institution you own. |
+
+## Preview and practice
+
+Teachers can add an optional explanation when writing a question. Save the question, then choose **Preview quiz** in the editor. Check answers and explanations without creating an attempt. The editor points out repeated choices and duplicate questions. Fix incomplete questions before publishing.
+
+During an exam, use **Unanswered** or **Marked** to filter the question numbers. **Next unanswered** jumps to the next blank question and wraps to the beginning. The timer keeps running.
+
+After answer review opens, choose **Practice missed questions** on a result to revisit incorrect or skipped answers. Check each answer for feedback and repeat any remaining misses. Practice is untimed and disappears when you close it. It does not use an attempt or affect your grade.
+
 ## Check exams across classes
 
 Open a workspace and select **Exams**. Use the class and status filters or search by exam, department or class. Times use your device’s time zone. Select **Refresh exams** for new submissions, results and changes made by other accounts. Staff counts show the last refresh.
