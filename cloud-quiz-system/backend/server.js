@@ -1,6 +1,8 @@
 import "dotenv/config";
+import process from "node:process";
 import express from "express";
 import cors from "cors";
+import { frontendOrigins } from "./frontendOrigins.js";
 import rateLimit from "express-rate-limit";
 import aiRoutes from "./routes/ai.js";
 import syllabusRoutes from "./routes/syllabus.js";
@@ -13,11 +15,7 @@ if (process.env.RENDER === "true") app.set("trust proxy", 1);
 const PORT = process.env.PORT || 5000;
 
 // ── CORS ──────────────────────────────────────────────────────
-app.use(
-  cors({
-    origin: process.env.FRONTEND_URL?.split(",").map(x => x.trim().replace(/\/+$/, "")) || true,
-  }),
-);
+app.use(cors({ origin: frontendOrigins(process.env) }));
 
 // ── Body Parser ───────────────────────────────────────────────
 app.use(express.json({ limit: "15mb" })); // Allow base64 images + large syllabus
@@ -54,6 +52,7 @@ app.use((req, res) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
   console.error("Unhandled error:", err);
   res.status(500).json({ error: "Internal server error" });
 });
