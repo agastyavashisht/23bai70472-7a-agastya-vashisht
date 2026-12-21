@@ -54,7 +54,8 @@ export default function Workspace({
   async function leave() {
     try {
       await signOut(auth);
-      navigate("/", { replace: true });
+      // The demo adapter already navigates out of the preview document.
+      if (import.meta.env.MODE !== "demo") navigate("/", { replace: true });
     } catch {
       error("Could not sign out. Please try again.");
     }

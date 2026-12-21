@@ -4,6 +4,7 @@ import EdCue from "../src/components/EdCue";
 import { useEffect, useMemo, useState } from "react";
 import {
   HashRouter,
+  MemoryRouter,
   Routes,
   Route,
   Link,
@@ -22,18 +23,20 @@ import Student from "../src/pages/Student/StudentDashboard";
 import Subject from "../src/pages/Student/SubjectDetail";
 import Exam from "../src/pages/Student/QuizAttempt";
 import Result from "../src/pages/Student/Result";
-import { auth, AuthContext, users } from "./store";
+import { auth, AuthContext, signOut, users } from "./store";
 import WorkspacePreview from "./WorkspacePreview";
 import PreviewLogin from "./PreviewLogin";
-import { demoEntry, routeMatches } from "./entry";
+import { demoEntry, hostedStart, routeMatches } from "./entry";
 import { returnToHub, getOpenRoom, prepareCollege } from "./previewData";
+
+const offline = location.protocol === "file:";
+
 export function Practice() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   // Hosted demo links already came from a role button on the live sign-in page.
   const [account, select] = useState(() =>
-    location.protocol !== "file:" &&
-    /^\/(student|teacher|admin)$/.test(pathname)
+    !offline && /^\/(student|teacher|admin)$/.test(pathname)
       ? pathname.slice(1)
       : null,
   );
@@ -41,13 +44,12 @@ export function Practice() {
     select(id);
     navigate("/workspaces", { replace: true });
   }
-  function leave() {
-    returnToHub();
-    select(null);
-    navigate("/", { replace: true });
-  }
-  if (pathname === "/tour") return <CollegeEntry enter={enter} leave={leave} />;
-  const entry = demoEntry(pathname, account);
+  const entry = demoEntry(pathname, account, offline);
+  useEffect(() => {
+    if (entry === "exit") signOut();
+  }, [entry]);
+  if (entry === "exit") return null;
+  if (entry === "tour") return <CollegeEntry enter={enter} leave={signOut} />;
   if (entry === "login" || entry === "signup")
     return (
       <PreviewLogin
@@ -59,10 +61,10 @@ export function Practice() {
     );
   if (entry === "redirect") return <Navigate replace to="/" />;
   if (entry === "workspaces")
-    return <WorkspacePreview who={account} select={select} leave={leave} />;
+    return <WorkspacePreview who={account} select={select} leave={signOut} />;
   if (!routeMatches(pathname, account, getOpenRoom()))
     return <Navigate replace to="/workspaces" />;
-  return <Dashboard account={account} select={select} leave={leave} />;
+  return <Dashboard account={account} select={select} leave={signOut} />;
 }
 function CollegeEntry({ enter, leave }) {
   const [error, setError] = useState(false);
@@ -132,11 +134,7 @@ function Dashboard({ account, select, leave }) {
             <option value="admin">Platform admin</option>
           </select>
         )}
-        {location.protocol === "file:" ? (
-          <button onClick={leave}>Exit preview</button>
-        ) : (
-          <a href="/">Exit preview</a>
-        )}
+        <button onClick={leave}>Exit preview</button>
       </div>
       <ToastProvider key={account + ":" + (room?.id || key)}>
         <Routes>
@@ -156,8 +154,26 @@ function Dashboard({ account, select, leave }) {
     </AuthContext.Provider>
   );
 }
-createRoot(document.getElementById("root")).render(
-  <HashRouter>
-    <Practice />
-  </HashRouter>,
-);
+const root = createRoot(document.getElementById("root"));
+if (offline) {
+  root.render(
+    <HashRouter>
+      <Practice />
+    </HashRouter>,
+  );
+} else {
+  const start = hostedStart(
+    location.hash,
+    performance.getEntriesByType?.("navigation")[0]?.type,
+  );
+  if (start) {
+    // Internal navigation must not leave class or exam URLs in browser history.
+    root.render(
+      <MemoryRouter initialEntries={[start]}>
+        <Practice />
+      </MemoryRouter>,
+    );
+  } else {
+    location.replace("/");
+  }
+}

@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import { exitPreview } from "./entry";
 import { begin, checkpoint, grade, publicSession } from "../backend/examLogic";
 export const auth = {},
   db = {},
@@ -123,8 +124,10 @@ export const users = [
   })),
   ...people,
 ].map((u, i) => ({ ...u, approved: i < 16, createdAt: now - day * (20 - i) }));
-export const signOut = async () =>
-  location.protocol === "file:" ? location.reload() : location.assign("/");
+export const signOut = () => {
+  auth.currentUser = null;
+  exitPreview(location);
+};
 export const getApp = () => ({ options: {} }),
   initializeApp = () => ({}),
   initializeAuth = () => ({}),

@@ -5,6 +5,7 @@ import {
   Activity,
 } from "./Institution";
 import { createElement, useEffect, useState, useRef } from "react";
+import { Link } from "react-router-dom";
 import {
   FiPlus,
   FiArrowRight,
@@ -382,10 +383,10 @@ export default function WorkspaceHub({
             sampleDashboard &&
             data &&
             (sampleDashboard === "admin" || !data.spaces.length) && (
-              <a href={"#/" + sampleDashboard}>
+              <Link to={"/" + sampleDashboard}>
                 <FiBookOpen />
                 Original {sampleDashboard} dashboard
-              </a>
+              </Link>
             )}
         </nav>
         <main aria-busy={busy}>

@@ -26,7 +26,7 @@ Transferring a class moves its teaching tools to the new lead and keeps existing
 4. Return to Workspaces. Switch back to Dr. Mehra. Choose **Manage** to allow graded exams or import a list of students. Use **Reports** to export class totals.
 5. To test an institute, select Institute owner and request verification. Select Platform admin to review the request. Switch back to the owner to invite teacher@example.edu. Switch to Dr. Mehra to accept the code.
 
-The preview uses fictional identities and sample AI output in one tab. Switch accounts with the sample menu. Signing out from Workspaces returns to the cloud login. Reloading clears the sample data. The hosted preview entry is `/demo/index.html`. Real Google sign-in and email verification are available only in the connected app.
+The preview uses fictional identities and sample AI output in one tab. Switch accounts with the sample menu. On the website, choose **Try now** to start a new tour. Both **Sign out** and **Exit preview** return to the regular EdCue sign-in page and discard the sample session. Only the downloaded HTML file shows the prefilled sample login after signing out. Real Google sign-in and email verification are available only in the connected app.
 
 ## Returning to EdCue
 

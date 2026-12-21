@@ -43,7 +43,9 @@ export default function WorkspacePreview({ who, select, leave }) {
           ))}
         </select>
 
-        {location.protocol !== "file:" && <a href="/">Exit preview</a>}
+        {location.protocol !== "file:" && (
+          <button onClick={leave}>Exit preview</button>
+        )}
       </div>
       <WorkspaceHub
         key={who}

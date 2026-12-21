@@ -1,20 +1,48 @@
 import test from "node:test";
-import { demoEntry } from "../demo/entry.js";
-test("preview opens at login and returns there after signing out, including old workspace links", () => {
-  assert.equal(demoEntry("/", null), "login");
-  assert.equal(demoEntry("/signup", null), "signup");
-  for (const path of ["/workspaces", "/teacher", "/student", "/admin"]) {
-    assert.equal(demoEntry(path, null), "redirect");
-  }
-  assert.equal(demoEntry("/workspaces", "teacher"), "workspaces");
-  assert.equal(demoEntry("/teacher", "teacher"), "dashboard");
-  assert.equal(demoEntry("/", null), "login");
-});
 import assert from "node:assert/strict";
+import { demoEntry, exitPreview, hostedStart } from "../demo/entry.js";
 import {
   recentClass,
   rememberClass,
 } from "../src/pages/Workspaces/recentClass.js";
+
+test("only the downloaded file shows sample credentials", () => {
+  assert.equal(demoEntry("/", null, true), "login");
+  assert.equal(demoEntry("/signup", null, true), "signup");
+  assert.equal(demoEntry("/workspaces", null, true), "redirect");
+  for (const path of ["/", "/signup", "/workspaces", "/student", "/admin"]) {
+    assert.equal(demoEntry(path, null), "exit");
+  }
+  assert.equal(demoEntry("/", "teacher"), "exit");
+  assert.equal(demoEntry("/tour", null), "tour");
+  assert.equal(demoEntry("/workspaces", "teacher"), "workspaces");
+  assert.equal(demoEntry("/teacher", "teacher"), "dashboard");
+});
+
+test("Try now and legacy role links work without restoring demos from history", () => {
+  for (const path of ["/tour", "/student", "/teacher", "/admin"]) {
+    assert.equal(hostedStart("#" + path, "navigate"), path);
+    assert.equal(hostedStart("#" + path, "back_forward"), null);
+  }
+  for (const hash of ["", "#/", "#/signup", "#/workspaces", "#/quiz/1"]) {
+    assert.equal(hostedStart(hash, "navigate"), null);
+  }
+});
+
+test("hosted exits replace the demo URL, offline exits reset the sample file", () => {
+  const calls = [];
+  const location = {
+    protocol: "https:",
+    replace: (path) => calls.push(path),
+    reload: () => calls.push("reload"),
+  };
+  exitPreview(location);
+  assert.deepEqual(calls, ["/"]);
+  calls.length = 0;
+  exitPreview({ ...location, protocol: "file:" });
+  assert.deepEqual(calls, ["#/", "reload"]);
+});
+
 const room = { id: "c", role: "teacher", name: "Physics" };
 const school = { name: "School", state: "active", rooms: [room] };
 function memory() {
