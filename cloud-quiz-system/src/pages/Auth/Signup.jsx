@@ -1,25 +1,27 @@
 import AuthLayout, { Field } from "../../components/CloudGuide";
-import { FiArrowRight, FiUsers, FiBookOpen } from "react-icons/fi";
+import { FiArrowRight } from "react-icons/fi";
+import { FcGoogle } from "react-icons/fc";
 import { useState, useContext } from "react";
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
+  signInWithPopup,
   signOut,
   updateProfile,
 } from "firebase/auth";
 
-import { auth } from "../../firebase/firebase";
+import { auth, googleProvider } from "../../firebase/firebase";
 import { useNavigate } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
 import { isRetiredAccount } from "./retiredAccounts";
 export default function Signup() {
   const [step, setStep] = useState(1);
-  const [role, setRole] = useState("student");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [createdUser, setCreatedUser] = useState(null);
 
@@ -32,8 +34,21 @@ export default function Signup() {
   const pwColor = ["", "#ef4444", "#f59e0b", "#3b82f6", "#10b981"][pwStrength];
   const pwLabel = ["", "Too short", "Weak", "Good", "Strong"][pwStrength];
 
+  const handleGoogleSignup = async () => {
+    if (loading || googleBusy) return;
+    setGoogleBusy(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      window.location.replace("/workspaces");
+    } catch (err) {
+      if (err.code !== "auth/popup-closed-by-user") error(err.message, 4000);
+      setGoogleBusy(false);
+    }
+  };
+
   const handleSignup = async (e) => {
     e.preventDefault();
+    if (loading || googleBusy) return;
     if (isRetiredAccount(email)) {
       warning(
         "This demo address is retired. Use an email you can verify.",
@@ -57,11 +72,6 @@ export default function Signup() {
         password,
       );
       await updateProfile(userCred.user, { displayName: name.trim() });
-      try {
-        sessionStorage.setItem("cq:intent:" + userCred.user.uid, role);
-      } catch {
-        // Private browsing may disable storage. Signup can continue anyway.
-      }
       setCreatedUser(userCred.user);
       setStep(2);
       try {
@@ -106,7 +116,7 @@ export default function Signup() {
   if (step === 2)
     return (
       <AuthLayout signup verified title="Check your email" subtitle={email}>
-        <p>Verify your email, then sign in to join or create a classroom.</p>
+        <p>Verify your email, then sign in to choose how to get started.</p>
         <button
           className="cq-primary"
           onClick={async () => {
@@ -131,24 +141,8 @@ export default function Signup() {
     <AuthLayout
       signup
       title="Create your account"
-      subtitle="Choose how you’ll use EdCue"
+      subtitle="One account for all your classes and institutions."
     >
-      <div className="cq-roles">
-        <button
-          aria-pressed={role === "student"}
-          onClick={() => setRole("student")}
-        >
-          <FiBookOpen />
-          Student
-        </button>
-        <button
-          aria-pressed={role === "teacher"}
-          onClick={() => setRole("teacher")}
-        >
-          <FiUsers />
-          Teacher
-        </button>
-      </div>
       <form onSubmit={handleSignup}>
         <Field
           label="Full name"
@@ -161,7 +155,7 @@ export default function Signup() {
           label="Email address"
           type="email"
           autoComplete="email"
-          placeholder="you@university.edu"
+          placeholder="you@example.com"
           value={email}
           onChange={setEmail}
         />
@@ -194,14 +188,20 @@ export default function Signup() {
           value={confirm}
           onChange={setConfirm}
         />
-        <button className="cq-primary" disabled={loading}>
+        <button className="cq-primary" disabled={loading || googleBusy}>
           {loading ? "Creating account…" : "Create account"}
           <FiArrowRight />
         </button>
       </form>
-      <p className="cq-note">
-        Free for everyone. Verify your email to get started.
-      </p>
+      <button
+        type="button"
+        className="cq-outline"
+        onClick={handleGoogleSignup}
+        disabled={loading || googleBusy}
+      >
+        <FcGoogle />
+        {googleBusy ? "Connecting…" : "Continue with Google"}
+      </button>
       <p className="cq-note">
         Already registered?{" "}
         <button onClick={() => navigate("/")}>Sign in</button>

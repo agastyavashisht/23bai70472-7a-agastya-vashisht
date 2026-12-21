@@ -122,7 +122,7 @@ export default function Login() {
   return (
     <AuthLayout
       title="Sign in to EdCue"
-      subtitle="Access your classes, exams and reports"
+      subtitle="Access your classes, exams and results."
       onTry={tryNow}
     >
       {statusModal && (
@@ -168,7 +168,7 @@ export default function Login() {
           label={saved ? "Email address or admin ID" : "Email address"}
           type={shortcut ? "text" : "email"}
           autoComplete="email"
-          placeholder={saved ? "Email address or admin" : "you@university.edu"}
+          placeholder={saved ? "Email address or admin" : "you@example.com"}
           value={loginId}
           onChange={(value) => {
             setLoginId(value);
@@ -233,7 +233,7 @@ export default function Login() {
         Continue with Google
       </button>
       <p className="cq-note">
-            New to EdCue?{" "}
+        New to EdCue?{" "}
         <button onClick={() => navigate("/signup")}>Create account</button>
       </p>
     </AuthLayout>

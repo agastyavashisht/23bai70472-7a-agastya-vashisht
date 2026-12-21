@@ -1,11 +1,17 @@
 .cq {
   color-scheme: dark;
-  --bg:#08090c; --card:#11141a; --input:#0b0d12; --text:#f5f7fa;
-  --muted:#adb6c6; --line:#303642; --accent:#92baff; --link:#91baff;
-  --grid:#799ee20a; --glow:#3462b613; --shine:#19376b0c;
-  --button:#3566ce; --button-text:#fff;
+  /* Match the workspace that opens immediately after sign-in (.hub.dim). */
+  --bg:#101316; --card:#191e20; --input:var(--bg); --text:#edf3f1;
+  --muted:#a4b7af; --line:#333f3c; --accent:#aad6c0; --link:var(--accent);
+  --grid:transparent; --glow:transparent; --shine:transparent;
+  --button:var(--accent); --button-text:#14251e;
   min-height:100svh; color:var(--text); background:var(--bg); font:15px/1.45 Inter,"Segoe UI",sans-serif;
 }
+.cq:not(.cq-light) header {background:var(--card)}
+.cq:not(.cq-light) .cq-panel {box-shadow:none;border-radius:14px}
+.cq:not(.cq-light) .cq-field input:focus {box-shadow:0 0 0 3px #23342e}
+.cq:not(.cq-light) .cq-outline:hover {background:#23342e}
+.cq:not(.cq-light) .cq-modal-backdrop {background:#080b0acc}
 .cq-light {
   color-scheme: light;
   --bg:#e4ede3; --card:#fffdf8; --input:#fffefa; --text:#1d352f;
@@ -13,7 +19,7 @@
   --grid:#335f4810; --glow:#739c7815; --shine:#fff5dc77;
   --button:#245e52; --button-text:#fff;
 }
-.cq header,.cq a,.cq button,.cq-features,.cq-features span,.cq-roles,.cq-divider,.cq-strength {display:flex;align-items:center;gap:9px}
+.cq header,.cq a,.cq button,.cq-features,.cq-features span,.cq-divider,.cq-strength {display:flex;align-items:center;gap:9px}
 .cq header {height:74px;border-bottom:1px solid var(--line);padding:0 5.5%;gap:24px}
 .cq a,.cq button {font:inherit;font-size:14px;font-weight:500;color:var(--text);text-decoration:none;justify-content:center;border:none;background:none;margin:0;padding:0;width:auto;box-shadow:none;transform:none}
 .cq button:hover,.cq a:hover {color:var(--accent);transform:none;box-shadow:none}
@@ -37,7 +43,7 @@
 .cq-art span {position:absolute;left:60%;top:4%;background:var(--card);border:1px solid var(--line);border-radius:13px 13px 13px 2px;padding:10px 14px;font-size:14px}
 .cq-features {justify-content:space-between;font-size:clamp(12px,1vw,16px);font-weight:500}
 .cq-features span+span {border-left:1px solid var(--line);padding-left:1.5vw}
-.cq-features svg,.cq-roles svg {color:var(--accent)}
+.cq-features svg {color:var(--accent)}
 .cq-panel,.cq form,.cq-modal {display:flex;flex-direction:column;gap:16px}
 .cq-panel {
   padding:clamp(25px,2.4vw,42px);width:100%;max-width:524px;justify-self:center;
@@ -56,10 +62,10 @@
 .cq-field div button {position:absolute;right:0;top:0;height:100%;width:42px;color:var(--muted)}
 .cq .cq-forgot {align-self:flex-end;color:var(--link);font-size:13px;margin-top:-6px}
 .cq .cq-note button {display:inline;color:var(--link)}
-.cq .cq-primary,.cq .cq-outline,.cq-roles button,.cq-modal button {width:100%;min-height:43px;border-radius:8px;border:1px solid var(--line);font-weight:600}
+.cq .cq-primary,.cq .cq-outline,.cq-modal button {width:100%;min-height:43px;border-radius:8px;border:1px solid var(--line);font-weight:600}
 .cq .cq-primary,.cq .cq-modal-btn-primary {color:var(--button-text);background:var(--button);border:0}
 .cq .cq-primary:hover,.cq .cq-modal-btn-primary:hover {filter:brightness(.94);color:var(--button-text)}
-.cq-roles button[aria-pressed=true],.cq-roles button:hover,.cq .cq-outline:hover {border-color:var(--accent);background:var(--glow)}
+.cq .cq-outline:hover {border-color:var(--accent);background:var(--glow)}
 .cq-divider,.cq-strength {font-size:13px;color:var(--muted)}
 .cq-divider:before,.cq-divider:after {content:"";flex:1;height:1px;background:var(--line)}
 .cq-strength {margin-top:-9px}
@@ -83,11 +89,9 @@
   .cq-art span {left:51%;top:21%;padding:8px}
   .cq-panel {gap:14px;padding:23px 20px}
   .cq .cq-field input {font-size:16px}
-  .cq-roles button {gap:5px;font-size:13px}
-  .cq-roles svg {font-size:16px}
 }
 @media(max-width:420px) {
-  .cq .cq-action svg,.cq-roles svg {display:none}
+  .cq .cq-action svg {display:none}
   .cq header {gap:11px;padding-inline:12px}
   .cq-art span {font-size:12px}
 }
