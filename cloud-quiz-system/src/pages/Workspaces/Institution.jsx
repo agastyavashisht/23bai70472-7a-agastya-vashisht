@@ -3,9 +3,6 @@ import {
   FiSearch,
   FiArrowRight,
   FiDownload,
-  FiLock,
-  FiCheck,
-  FiUsers,
 } from "react-icons/fi";
 import { exportCSV, rosterView } from "./roster";
 import { filterClasses, leadName } from "./directory.js";
@@ -82,7 +79,7 @@ function EnrollmentCount({ room, manage }) {
             className="textButton"
             onClick={() => manage(room.id, "pending")}
           >
-            {pending.length} waiting to join
+            {pending.length} invited
           </button>
         </p>
       )}
@@ -166,60 +163,6 @@ export function CollegeClasses({ space, manage, open }) {
           </div>
         )}
       </ClassFilters>
-    </>
-  );
-}
-
-export function EnrollmentSettings({ space, confirm }) {
-  return (
-    <>
-      <h2>Who can join a class?</h2>
-      <p>
-        This policy applies to new enrollments across {space.name}. Current
-        students keep their access.
-      </p>
-      <div className="hubList">
-        {[true, false].map((only) => {
-          const current = only === space.rosterOnly;
-          const label = only
-            ? "Exam roster required"
-            : "Class code for practice";
-          const detail = only
-            ? "Students need a valid class code and a verified email on that class’s exam roster."
-            : "Anyone with a verified email and a valid code can join for practice. Graded exams still require a roster match.";
-          return (
-            <div className="hubRow policyRow" key={label}>
-              {only ? <FiLock /> : <FiUsers />}
-              <span>
-                <b>{label}</b>
-                <p>{detail}</p>
-              </span>
-              {current ? (
-                <strong>
-                  <FiCheck />
-                  Active
-                </strong>
-              ) : (
-                <button
-                  onClick={() =>
-                    confirm(
-                      "Change enrollment for all classes?",
-                      detail + " This also applies to existing links.",
-                      "enrollmentPolicy",
-                      { rosterOnly: only },
-                    )
-                  }
-                >
-                  Apply policy
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <p>
-        To close an individual class, open Manage and choose Close enrollment.
-      </p>
     </>
   );
 }

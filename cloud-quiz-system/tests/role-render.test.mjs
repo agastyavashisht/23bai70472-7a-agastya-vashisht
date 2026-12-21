@@ -26,6 +26,21 @@ test("render the owner directory and classroom screens with the correct user and
     "/src/pages/Workspaces/Institution.jsx",
   );
   await prepareCollege();
+  const { default: ExamAudience } = await server.ssrLoadModule(
+    "/src/pages/Teacher/ExamAudience.jsx",
+  );
+  const picker = renderToString(h(ExamAudience, {
+    value: {
+      students: [
+        { id: "a", eligible: true, email: "approved@example.edu", name: "Ana" },
+        { id: "b", eligible: false, email: "practice@example.edu", name: "Sam" },
+      ],
+      selected: ["a"], mode: "selected",
+    },
+  }));
+  assert.match(picker, /Who can take this exam/);
+  assert.match(picker, /approved@example.edu/);
+  assert.doesNotMatch(picker, /practice@example.edu/);
   const { default: Practice } = await server.ssrLoadModule(
     "/src/components/QuestionPractice.jsx",
   );
@@ -86,7 +101,7 @@ test("render the owner directory and classroom screens with the correct user and
       space: { ...ownerSpace, rooms: [pendingRoom] },
     }),
   );
-  assert.match(enrollment, /waiting to join/);
+  assert.match(enrollment, /invited/);
   assert.doesNotMatch(enrollment, /waiting@example.edu/);
   const queue = renderToString(
     h(
@@ -138,7 +153,7 @@ test("render the owner directory and classroom screens with the correct user and
     /Resume exam/,
   );
   assert.doesNotMatch(
-    row("student", { state: "Roster required" }),
+    row("student", { state: "Approval needed" }),
     /Review &amp; start|View report/,
   );
   assert.match(row("teacher", { draft: true }), /Edit draft/);

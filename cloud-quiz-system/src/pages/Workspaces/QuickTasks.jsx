@@ -3,7 +3,7 @@ import { FiArrowRight, FiEdit3, FiSearch, FiBookOpen } from "react-icons/fi";
 import { reviewQueue, teachingRooms } from "./tasks";
 
 const roleName = {
-  owner: "Institute owner",
+  owner: "Institute admin",
   teacher: "Teacher",
   student: "Student",
 };

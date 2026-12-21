@@ -1,3 +1,4 @@
+import { canTake } from "./examAudience.js";
 import { problem } from "./examLogic.js";
 import { validId } from "./workspaceService.js";
 
@@ -40,14 +41,14 @@ export async function classAccess(db, cid, user, tx = null) {
   };
 }
 export function examGate(db, cid, user) {
-  return async (tx, quiz) => {
+  return async (tx, quiz, quizId) => {
     const access = await classAccess(db, cid, user, tx);
     if (access.role !== "student" || quiz.createdBy === user.uid)
       throw problem(403, "Only assigned students may take this exam.");
-    if (quiz.singleAttempt && !access.eligible)
-      throw problem(
-        403,
-        "Please ask your teacher to add your email to the exam roster.",
-      );
+    const list = quiz.audience === "selected"
+      ? (await tx.get(access.room.collection("examAudiences").doc(quizId))).data()
+      : null;
+    if (!canTake(quiz, access, user.uid, list?.students))
+      throw problem(403, "You need your teacher’s approval for this exam.");
   };
 }

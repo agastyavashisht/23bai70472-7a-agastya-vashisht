@@ -14,6 +14,8 @@ import {
   deleteQuestion,
 } from "../../services/quizService";
 import { getTeacherSubjects } from "../../services/subjectService";
+import ExamAudience from "./ExamAudience";
+import { apiFetch } from "../../services/api";
 import Desk, { Field } from "./Desk";
 import { at } from "../Student/workspaceTools";
 import QuestionPractice from "../../components/QuestionPractice";
@@ -132,6 +134,9 @@ function localTime(value) {
     .toISOString()
     .slice(0, 16);
 }
+const audienceRequest = (payload) =>
+  apiFetch("/api/exams/audience", { method: "POST", body: JSON.stringify(payload) });
+
 export default function EditQuiz() {
   const { quizId } = useParams();
   const navigate = useNavigate();
@@ -142,6 +147,23 @@ export default function EditQuiz() {
   const [topic, setTopic] = useState("");
   const [duration, setDuration] = useState(30);
   const [singleAttempt, setSingleAttempt] = useState(false);
+  const [audience, setAudience] = useState(null);
+  const [savedExam, setSavedExam] = useState(false);
+  const [reload, refresh] = useState(0);
+  const inClass = !!profile?.className;
+  useEffect(() => {
+    if (!inClass || !singleAttempt) return;
+    let active = true;
+    setAudience(null);
+    audienceRequest({ action: "read", quizId }).then(({ students, mode, selected }) => {
+      if (!active) return;
+      const valid = new Set(students.filter((p) => p.eligible).map((p) => p.id));
+      setAudience({ students, mode, selected: selected.filter((id) => valid.has(id)) });
+    }).catch((e) => {
+      if (active) setAudience({ error: e.message });
+    });
+    return () => { active = false; };
+  }, [inClass, singleAttempt, quizId, reload]);
   const [draft, setDraft] = useState(true);
   const [subjects, list] = useState([]);
   const [subjectId, choose] = useState("");
@@ -171,6 +193,7 @@ export default function EditQuiz() {
       if (!live) return;
       setGenerated(!!q.aiGenerated);
       setSingleAttempt(!!q.singleAttempt);
+      setSavedExam(!!q.singleAttempt);
       setDraft(q.status === "draft");
       choose(q.subjectId || "");
       setTitle(q.title);
@@ -216,27 +239,37 @@ export default function EditQuiz() {
         duration: Number(duration),
         deadline: deadline ? new Date(deadline).getTime() : null,
       };
-      if (quizId) {
-        if (publish) {
-          if (!readyToPreview || edit)
-            throw Error("Complete and save your questions before publishing.");
-          if (info.deadline && info.deadline <= Date.now())
-            throw Error("Choose a future deadline.");
-          await updateQuiz(quizId, {
-            ...info,
-            status: "published",
-            publishedAt: Date.now(),
-          });
-          setDraft(false);
-          success("Published. Students can now start this quiz.");
-        } else {
-          await updateQuiz(quizId, info);
-          success("Quiz details saved.");
-        }
-      } else {
-        const id = await createQuiz({ ...info, createdBy: currentUser.uid });
-        navigate("/teacher/edit/" + id);
+      if (publish) {
+        if (!readyToPreview || edit)
+          throw Error("Complete and save your questions before publishing.");
+        if (info.deadline && info.deadline <= Date.now())
+          throw Error("Choose a future deadline.");
       }
+      let id = quizId;
+      if (inClass && (singleAttempt || savedExam)) {
+        if (singleAttempt && !audience?.students)
+          throw Error("Wait for the student list or retry.");
+        if (singleAttempt && (publish || !draft) && !audience.confirmed)
+          throw Error("Check who can take this exam and tick the confirmation box.");
+        const saved = await audienceRequest({
+          action: "save", quizId, details: info, publish,
+          mode: audience?.mode, selected: audience?.selected, confirmed: audience?.confirmed,
+        });
+        id = saved.id;
+        setSavedExam(singleAttempt);
+      } else if (quizId) {
+        await updateQuiz(quizId, {
+          ...info,
+          ...(publish ? { status: "published", publishedAt: Date.now() } : {}),
+        });
+      } else {
+        id = await createQuiz({ ...info, createdBy: currentUser.uid });
+      }
+      if (!quizId) navigate("/teacher/edit/" + id);
+      else if (publish) {
+        setDraft(false);
+        success(singleAttempt ? "Exam published." : "Practice quiz published.");
+      } else success("Quiz details saved.");
     });
   }
   function saveQuestion(q) {
@@ -290,8 +323,7 @@ export default function EditQuiz() {
               <h2>Quiz details</h2>
               {profile?.className && (
                 <p>
-                  Publishing to <strong>{profile.className}</strong> ·{" "}
-                  {singleAttempt ? "Exam roster only" : "All enrolled students"}
+                  Class · <strong>{profile.className}</strong>
                 </p>
               )}
               {quizId && (
@@ -368,6 +400,10 @@ export default function EditQuiz() {
                   ? "Scores appear on submission. Answer review opens at the deadline set when the student starts."
                   : "Students can review answers after submitting and try again."}
               </p>
+              {inClass && singleAttempt && (
+                <ExamAudience value={audience} change={setAudience}
+                  busy={busy} retry={() => refresh((n) => n + 1)} showConfirmation={!!quizId} />
+              )}
               <button disabled={busy} className="solid">
                 {quizId ? "Save details" : "Create and add questions"}
               </button>
@@ -378,7 +414,7 @@ export default function EditQuiz() {
                     value="publish"
                     disabled={busy || !!edit || !readyToPreview}
                   >
-                    Publish quiz
+                    {singleAttempt ? "Publish exam" : "Publish quiz"}
                   </button>
                 ) : (
                   <button

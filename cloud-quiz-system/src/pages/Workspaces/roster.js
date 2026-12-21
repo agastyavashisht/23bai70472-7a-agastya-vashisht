@@ -60,9 +60,9 @@ export function rosterExport(visible, waiting) {
     ...visible.map((p) => [
       p.name,
       p.email,
-      p.eligible ? "Exam roster" : "Practice only",
+      p.eligible ? "Approved for exams" : "Practice only",
     ]),
-    ...waiting.map((email) => ["", email, "Waiting to join"]),
+    ...waiting.map((email) => ["", email, "Invited"]),
   ];
 }
 export function exportCSV(name, rows) {

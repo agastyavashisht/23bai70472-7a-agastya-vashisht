@@ -1,3 +1,4 @@
+import { manageClassExam, assignedExams } from "../classExams.js";
 import { Router } from "express";
 import { createExamService } from "../examService.js";
 import { db } from "../firebase-admin.js";
@@ -29,7 +30,7 @@ export async function closeExpired() {
 }
 
 const router = Router();
-router.use(verifyToken, requireStudent);
+router.use(verifyToken);
 const wrap = (handler) => async (req, res) => {
   try {
     res.set("Cache-Control", "no-store").json(await handler(req));
@@ -44,6 +45,9 @@ const wrap = (handler) => async (req, res) => {
       });
   }
 };
+router.post("/audience", wrap((req) => manageClassExam(db, req.user, req.body)));
+router.use(requireStudent);
+router.get("/assigned", wrap((req) => assignedExams(req.db, req.user)));
 router.post(
   "/:quizId/:action",
   wrap((req) =>

@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { memory } from "./memory.mjs";
+import { workspaceService } from "../backend/workspaceService.js";
+import { manageClassExam, assignedExams } from "../backend/classExams.js";
+import { scopedStore, examGate } from "../backend/classAccess.js";
+import { createExamService } from "../backend/examService.js";
+
+const account = (uid) => ({ uid, email: uid + "@example.edu" });
+const denied = { status: 403 };
+async function setup() {
+  const db = memory();
+  const run = workspaceService(db);
+  const owner = account("owner");
+  const admin = { ...account("admin"), platform: true };
+  const { wid } = await run(owner, {
+    action: "create", kind: "institute", name: "College",
+    website: "https://college.example", address: "School Road",
+  });
+  const request = (await run(admin, { action: "home" })).platform[0];
+  assert.equal(request.website, "https://college.example");
+  assert.equal(request.address, "School Road");
+  await run(admin, { action: "review", wid, state: "active" });
+  const send = (uid, action, fields = {}) => run(account(uid), { action, wid, ...fields });
+  const invitation = await send("owner", "invite", { email: account("teacher").email });
+  await send("teacher", "join", { code: invitation.code });
+  const create = async (joining) => {
+    const { cid } = await send("teacher", "createClass", { name: joining, joining });
+    return { cid, code: db.records.get("classrooms/" + cid).code };
+  };
+  return { create, send, db };
+}
+
+test("class joining choices apply independently to previews and existing links", async () => {
+  const { create, send } = await setup();
+  const open = await create("open"), invited = await create("invited");
+  await assert.rejects(create("unknown"), { status: 400 });
+  await send("student", "join", open);
+  for (const action of ["preview", "join"])
+    await assert.rejects(send("student", action, invited), denied);
+  const change = { cid: invited.cid, joining: "open" };
+  await assert.rejects(send("student", "classJoining", change), denied);
+  await send("owner", "classJoining", change);
+  await send("new", "preview", invited);
+  await send("teacher", "classJoining", { ...change, joining: "invited" });
+  await assert.rejects(send("new", "join", invited), denied);
+  await send("new", "join", open);
+  await send("teacher", "roster", { cid: invited.cid, emails: [account("student").email] });
+  await send("student", "join", invited);
+  const rooms = (await send("student", "home")).spaces[0].rooms;
+  assert.equal(rooms.find((r) => r.id === open.cid).eligible, false);
+  assert.equal(rooms.find((r) => r.id === invited.cid).eligible, true);
+});
+
+test("a private selection limits new starts while preserving active sessions and results", async () => {
+  const { create, send, db } = await setup();
+  const { cid, code } = await create("open");
+  const teacher = { ...account("teacher"), cid };
+  const root = "classrooms/" + cid;
+  for (const uid of ["one", "two", "practice"]) await send(uid, "join", { code });
+  await send("teacher", "roster", { cid, emails: ["one", "two"].map((uid) => account(uid).email) });
+  const details = {
+    singleAttempt: true, title: "Midterm", topic: "Networks", subjectId: null,
+    duration: 10, deadline: Date.now() + 3600000,
+  };
+  const save = (payload) => manageClassExam(db, teacher, { action: "save", details, mode: "selected", ...payload });
+  const read = (user) => manageClassExam(db, { ...account(user), cid }, { action: "read" });
+  await assert.rejects(read("one"), denied);
+  await assert.rejects(read("owner"), denied);
+  assert.equal((await read("teacher")).students.length, 3);
+  for (const selected of [[], ["other"], ["practice"], ["teacher"]])
+    await assert.rejects(save({ selected }), { status: 400 });
+  const { id: quizId } = await save({ selected: ["one"] });
+  const path = root + "/quizzes/" + quizId;
+  db.records.set(path + "/questions/a", { questionText: "Pick A", options: ["A", "B"], correctIndex: 0 });
+  const publish = { quizId, publish: true, selected: ["one"] };
+  await assert.rejects(save(publish), { status: 400 });
+  assert.equal(db.records.get(path).status, "draft");
+  await save({ ...publish, confirmed: true });
+  assert.equal(db.records.get(path).students, undefined);
+  const overview = async (uid) => (await send(uid, "examOverview")).items;
+  assert.equal((await overview("one")).length, 1);
+  assert.equal((await overview("two")).length, 0);
+  const service = (uid) => createExamService(
+    scopedStore(db, db.collection("classrooms").doc(cid)),
+    examGate(db, cid, account(uid)),
+  );
+  const assignments = (uid) => assignedExams(
+    scopedStore(db, db.collection("classrooms").doc(cid)), { cid, uid },
+  );
+  assert.deepEqual(await assignments("one"), { ids: [quizId], active: [] });
+  assert.deepEqual(await assignments("two"), { ids: [], active: [] });
+  const start = (uid) => service(uid).run(uid, quizId, "start");
+  await assert.rejects(start("two"), denied);
+  const { id } = await start("one");
+  await save({ quizId, selected: ["two"], confirmed: true });
+  assert.equal((await start("one")).id, id);
+  assert.equal((await overview("one"))[0].resumeId, id);
+  assert.deepEqual(await assignments("one"), { ids: [], active: [quizId] });
+  await service("one").run("one", quizId, "submit", { id, revision: 1, answers: { a: 0 } });
+  assert.equal((await service("one").results("one", id)).score, 1);
+  assert.equal((await overview("one"))[0].resultId, id);
+  await send("teacher", "restrict", { cid, email: account("two").email });
+  await assert.rejects(start("two"), denied);
+  await assert.rejects(save({ quizId, selected: ["two"], confirmed: true }), { status: 400 });
+  await save({ quizId, mode: "all", confirmed: true });
+  assert.equal(db.records.has(root + "/examAudiences/" + quizId), false);
+  await assert.rejects(start("practice"), denied);
+  await send("teacher", "roster", { cid, emails: [account("two").email] });
+  assert.ok((await start("two")).id);
+});

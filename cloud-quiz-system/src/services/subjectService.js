@@ -1,3 +1,4 @@
+import { assignedQuizzes } from "./quizService";
 import { apiFetch } from "./api";
 export const getTeacherSubjects = async () => {
   const data = await apiFetch("/api/subjects");
@@ -55,5 +56,5 @@ export const getAllSubjects = async () => {
 /* ── Get subject detail + units + quizzes (for students) ── */
 export const getSubjectDetail = async (subjectId) => {
   const data = await apiFetch(`/api/subjects/${subjectId}/detail`);
-  return data; // { subject, units, quizzes }
+  return { ...data, quizzes: await assignedQuizzes(data.quizzes || []) };
 };

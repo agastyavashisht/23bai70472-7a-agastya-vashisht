@@ -38,7 +38,7 @@ export function createExamService(db, authorizeStart) {
           const quizRef = db.collection("quizzes").doc(quizId);
           const quiz = await tx.get(quizRef);
           if (!quiz.exists) throw problem(404, "Quiz unavailable.");
-          if (authorizeStart) await authorizeStart(tx,quiz.data());
+          if (authorizeStart) await authorizeStart(tx, quiz.data(), quizId);
           if (quiz.data().singleAttempt) {
             const completed = await tx.get(db.collection("completedExams").doc(key));
             if (completed.exists) return { resultId: completed.data().resultId };

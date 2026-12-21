@@ -53,6 +53,7 @@ export async function examOverview(
               "duration",
               "deadline",
               "singleAttempt",
+              "audience",
               "createdBy",
             ],
           ),
@@ -87,7 +88,15 @@ export async function examOverview(
             ends.set(session.quizId, { endsAt: end, resumeId: session.id });
           }
         }
-        return list.map((q) => {
+        let visible = list;
+        if (learner && list.some((q) => q.audience === "selected")) {
+          const selections = await tx.get(room.collection("examAudiences")
+            .where("students", "array-contains", user.uid));
+          const assigned = new Set(selections.docs.map((a) => a.id));
+          visible = list.filter((q) => q.audience !== "selected" ||
+            assigned.has(q.docId) || running.has(q.docId) || latest.has(q.docId));
+        }
+        return visible.map((q) => {
           const single = q.singleAttempt === true;
           const row = {
             cid: c.docId,

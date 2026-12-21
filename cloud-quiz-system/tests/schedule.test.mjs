@@ -44,7 +44,7 @@ test("Schedule combines only visible classes and sorts by active session then de
   assert.equal(examState(ordered[0], 1400), "Time up");
   assert.equal(
     examState({ ...base, restricted: true }, 1000),
-    "Roster required",
+    "Approval needed",
   );
   assert.equal(
     examState({ ...base, completed: true, deadline: 999 }, 1000),

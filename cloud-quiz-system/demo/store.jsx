@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import { candidateList, prepareExam, canTake } from "../backend/examAudience.js";
 import { exitPreview } from "./entry";
 import { begin, checkpoint, grade, publicSession } from "../backend/examLogic";
 export const auth = {},
@@ -358,7 +359,7 @@ export function changePracticeRoom(room, roster = [], notices = []) {
     scheduleDeadline(session.quizId, session.id);
 }
 export function practiceRecords() {
-  return { attempts, quizzes, activeExams: [...sessions.values()] };
+  return { attempts, quizzes, examAudiences: data.examAudiences || [], activeExams: [...sessions.values()] };
 }
 
 const sessionKey = (qid, uid = activeRoom?.actorId || "student") =>
@@ -424,12 +425,10 @@ export async function examRequest(quizId, action, input = {}) {
     return { resultId: input.id };
   if (!s && action === "start") {
     if (input.id) throw Error("This attempt is no longer available. Check your results.");
-    if (
-      activeRoom &&
-      quizzes.find((q) => q.id === quizId)?.singleAttempt &&
-      !activeRoom.eligible
-    )
-      throw Error("Ask the teacher to add your email to the exam roster.");
+    const quiz = quizzes.find((q) => q.id === quizId);
+    const list = data.examAudiences?.find((a) => a.id === quizId);
+    if (activeRoom && quiz && !canTake(quiz, activeRoom, student, list?.students))
+      throw Error("You need your teacher’s approval for this exam.");
     s = begin(
       quizzes.find((q) => q.id === quizId),
       structuredClone(data["quizzes/" + quizId + "/questions"] || []),
@@ -453,6 +452,35 @@ export async function apiFetch(path, options = {}) {
   const [, , service, key, action, item] = path.split("/");
   const body = typeof options.body === "string" ? JSON.parse(options.body) : {};
   const method = options.method || "GET";
+  if (path === "/api/exams/assigned" && activeRoom?.role === "student") {
+    const uid = activeRoom.actorId;
+    return {
+      ids: (data.examAudiences || []).filter((a) => a.students.includes(uid)).map((a) => a.id),
+      active: [...sessions.values()].filter((s) => s.studentId === uid).map((s) => s.quizId),
+    };
+  }
+  if (path === "/api/exams/audience") {
+    if (activeRoom?.role !== "teacher") throw Error("Open a class as its teacher.");
+    const students = candidateList(data.users);
+    const quiz = quizzes.find((q) => q.id === body.quizId);
+    if (body.quizId && (!quiz || quiz.createdBy !== activeRoom.actorId))
+      throw Error("Quiz unavailable.");
+    const lists = data.examAudiences ||= [];
+    if (body.action === "read") return {
+      students, mode: quiz?.audience ?? "all",
+      selected: lists.find((a) => a.id === quiz?.id)?.students ?? [],
+    };
+    if (body.publish && !data["quizzes/" + quiz?.id + "/questions"]?.length)
+      throw Error("Add questions before publishing.");
+    const result = prepareExam(body, students, quiz, Date.now());
+    const quizId = quiz?.id || id();
+    data.examAudiences = lists.filter((a) => a.id !== quizId);
+    if (result.students.length) data.examAudiences.push({ id: quizId, students: result.students });
+    write({ path: "quizzes", id: quizId }, quiz ? result.fields : {
+      ...result.fields, createdBy: activeRoom.actorId, createdAt: Date.now(), status: "draft",
+    }, true);
+    return { id: quizId };
+  }
   if (service === "exams" && key === "results" && reviews.has(action)) {
     const r = reviews.get(action);
     if (

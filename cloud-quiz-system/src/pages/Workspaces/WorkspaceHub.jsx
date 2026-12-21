@@ -1,7 +1,6 @@
 import {
   CollegeClasses,
   ClassFilters,
-  EnrollmentSettings,
   Activity,
 } from "./Institution";
 import { createElement, useEffect, useState, useRef } from "react";
@@ -238,11 +237,11 @@ export default function WorkspaceHub({
   const title = {
     quiz: "Create a quiz",
     personal: "Create a teaching workspace",
-    institute: "Set up an institution",
+    institute: "Create your institute",
     join: "Join with an invitation",
     class: "Create a class",
     invite: "Invite a teacher",
-    roster: "Add to exam roster",
+    roster: "Add students",
     transfer: "Reassign class",
     notice: "Class announcement",
     confirm: confirmation?.title,
@@ -261,7 +260,7 @@ export default function WorkspaceHub({
           deleteClass: "Class moved to Trash",
           restoreWorkspace:
             "Workspace restored. Previous invitations remain closed.",
-          restoreClass: "Class restored. Use New code to reopen enrollment.",
+          restoreClass: "Class restored. Use Generate new code to reopen enrollment.",
         }[action],
       );
     }
@@ -276,7 +275,7 @@ export default function WorkspaceHub({
           : "Request submitted for verification",
       );
     return act(
-      panel,
+      panel === "class" ? "createClass" : panel,
       form,
       {
         invite: preview
@@ -456,8 +455,8 @@ export default function WorkspaceHub({
                     [
                       "institute",
                       FiLayers,
-                      "Set up an institution",
-                      "Manage teachers, departments and class rosters.",
+                      "Create your institute",
+                      "Manage teachers, departments and students.",
                     ],
                   ]
                     .sort(([a], [b]) =>
@@ -521,6 +520,8 @@ export default function WorkspaceHub({
                         {s.email} · {s.state}
                         {s.createdAt ? " · " + date(s.createdAt) : ""}
                       </p>
+                      {s.website && <p>{s.website}</p>}
+                      {s.address && <p>{s.address}</p>}
                     </span>
                     <div className="actions">
                       {s.canReview === false && (
@@ -582,7 +583,7 @@ export default function WorkspaceHub({
                 <span>
                   <small>
                     {space.role === "owner" && space.kind === "institute"
-                      ? "Institution admin"
+                      ? "Institute admin"
                       : (space.kind === "personal"
                           ? "Personal workspace"
                           : "Institution") +
@@ -656,7 +657,6 @@ export default function WorkspaceHub({
                         : []),
                       ...(teach ? [["reports", "Reports"]] : []),
                       ...(owner ? [["events", "Activity"]] : []),
-                      ...(ownerTools ? [["policy", "Enrollment"]] : []),
                     ].map(([key, text]) => (
                       <button
                         key={key}
@@ -727,7 +727,7 @@ export default function WorkspaceHub({
                                         {c.department && c.department + " · "}
                                         {c.role === "student"
                                           ? c.eligible
-                                            ? "On the exam roster"
+                                            ? "Approved for exams"
                                             : "Practice access"
                                           : totalLabel(
                                               c.people.filter(
@@ -800,7 +800,7 @@ export default function WorkspaceHub({
                       </div>
                       {ownerTools && !room.role && (
                         <p>
-                          You manage enrollment and reports for this class.{" "}
+                          You manage students and reports for this class.{" "}
                           {leadName(room)} teaches it. Reassign the class to
                           change who can edit quizzes.
                         </p>
@@ -808,14 +808,14 @@ export default function WorkspaceHub({
                       {room.role === "student" && !room.people ? (
                         <p>
                           {room.eligible
-                            ? "You are on the exam roster."
+                            ? "You are approved for exams."
                             : "You can join practice quizzes now. Ask your teacher about graded exam access."}
                         </p>
                       ) : (
                         <ClassManager
                           key={room.id}
                           initialAccess={initialAccess}
-                          rosterOnly={space.rosterOnly}
+                          rosterOnly={room.rosterOnly ?? space.rosterOnly}
                           {...{ room, act, show, ownerTools, confirm }}
                         />
                       )}
@@ -880,7 +880,7 @@ export default function WorkspaceHub({
                                     )
                                   }
                                 >
-                                  Revoke
+                                  Cancel invitation
                                 </button>
                               </div>
                             </div>
@@ -906,9 +906,6 @@ export default function WorkspaceHub({
                   {tab === "events" && owner && (
                     <Activity key={space.id} events={space.events} />
                   )}
-                  {tab === "policy" && ownerTools && (
-                    <EnrollmentSettings space={space} confirm={confirm} />
-                  )}
                 </>
               )}
               {owner &&
@@ -927,7 +924,7 @@ export default function WorkspaceHub({
                       onClick={() =>
                         confirm(
                           "Delete workspace?",
-                          "Members will lose access to this workspace and all its classes. You can restore it from Trash with rosters and results intact. All current invitations and class codes will stop working.",
+                          "Members will lose access to this workspace and all its classes. You can restore it from Trash with student lists and results intact. All current invitations and class codes will stop working.",
                           "deleteWorkspace",
                           { wid: space.id },
                           space.name,
@@ -973,7 +970,7 @@ export default function WorkspaceHub({
           <Roster
             existing={room.roster}
             busy={busy}
-            upload={(emails) => act("roster", { emails }, "Roster updated")}
+            upload={(emails) => act("roster", { emails }, "Student list updated")}
           />
         ) : (
           <form key={panel} onSubmit={submit}>
@@ -997,7 +994,7 @@ export default function WorkspaceHub({
                   ? "Class name"
                   : panel === "personal"
                     ? "Workspace name"
-                    : "Official institution name"}
+                    : "Institute name"}
                 <input
                   name="name"
                   maxLength={80}
@@ -1013,27 +1010,40 @@ export default function WorkspaceHub({
               </label>
             )}
             {panel === "institute" && (
-              <label>
-                New student enrollment
-                <select name="enrollment" defaultValue="roster">
-                  <option value="roster">
-                    Class code and exam roster match
-                  </option>
-                  <option value="practice">Class code for practice</option>
-                </select>
-              </label>
-            )}
-            {panel === "institute" && (
-              <p>
-                The platform owner will review your request using {email}. Use
-                an official address.
-              </p>
+              <>
+                <label>
+                  Official website (optional)
+                  <input name="website" type="url" placeholder="https://school.edu" maxLength={254} />
+                </label>
+                <label>
+                  Institute address (optional)
+                  <input name="address" maxLength={250} placeholder="Street, city and country" />
+                </label>
+                <p>A platform admin will review your request using {email}.</p>
+              </>
             )}
             {panel === "class" && (
-              <label>
-                Department or subject (optional)
-                <input name="department" maxLength={80} />
-              </label>
+              <>
+                <label>
+                  Department or subject (optional)
+                  <input name="department" maxLength={80} />
+                </label>
+                <fieldset className="joiningOptions">
+                  <legend>Who can join?</legend>
+                  <label>
+                    <input type="radio" name="joining" value="open" defaultChecked={!space.rosterOnly} required />
+                    <span>Anyone with the class code
+                      <p>Students can join and practise right away.</p>
+                    </span>
+                  </label>
+                  <label>
+                    <input type="radio" name="joining" value="invited" defaultChecked={space.rosterOnly} />
+                    <span>Only invited students
+                      <p>Add their emails after creating the class, then share the code.</p>
+                    </span>
+                  </label>
+                </fieldset>
+              </>
             )}
             {((panel === "class" && ownerTools) || panel === "transfer") && (
               <label>
@@ -1275,14 +1285,14 @@ function ClassManager({
             <button
               onClick={() =>
                 confirm(
-                  "Issue a new code?",
+                  "Generate a new code?",
                   "The previous link will stop working.",
                   "rotate",
                   {},
                 )
               }
             >
-              New code
+              Generate new code
             </button>
             {room.code && (
               <button
@@ -1300,11 +1310,21 @@ function ClassManager({
             )}
           </div>
         </div>
-        <p>
-          {rosterOnly
-            ? "Only students on the exam roster can join. Each code is valid for 30 days."
-            : "Class codes last 30 days and allow practice access. Graded exams require an exam roster match."}
-        </p>
+        <div className="hubRow joiningSummary">
+          <div>
+            <small>Who can join?</small>
+            <p>{rosterOnly ? "Only invited students" : "Anyone with the class code"}</p>
+          </div>
+          <button onClick={() => confirm(
+            rosterOnly ? "Let anyone with the code join?" : "Allow only invited students?",
+            (rosterOnly
+              ? "Anyone with a valid code can join for practice."
+              : "New students will need the code and an email on your student list.") +
+              " This applies to existing links. Current students keep their access.",
+            "classJoining",
+            { joining: rosterOnly ? "open" : "invited" },
+          )}>Change</button>
+        </div>
       </section>
       <div className="hubRow">
         <h2>Students · {students.length}</h2>
@@ -1312,12 +1332,14 @@ function ClassManager({
           <button onClick={() => show("notice")}>Post notice</button>
           <button onClick={() => show("roster")} className="mainAction">
             <FiUsers />
-            Add to exam roster
+            Add students
           </button>
         </div>
       </div>
       {!students.length && !pending.length && (
-        <p>Share your class code or add student emails in advance.</p>
+        <p>{rosterOnly
+          ? "Add student emails first, then share the code or link."
+          : "Share the code for practice. Approve students here for graded exams."}</p>
       )}
       {(students.length + pending.length > 0 || search || access) && (
         <div className="deptFilters scheduleFilters">
@@ -1325,25 +1347,25 @@ function ClassManager({
             <FiUsers aria-hidden="true" />
             <input
               type="search"
-              aria-label="Search roster"
+              aria-label="Search students"
               value={search}
               placeholder="Student name or email"
               onChange={(e) => filter(e.target.value)}
             />
           </div>
           <select
-            aria-label="Filter roster by access"
+            aria-label="Filter students by access"
             value={access}
             onChange={(e) => chooseAccess(e.target.value)}
           >
             <option value="">
               All students ({students.length + pending.length})
             </option>
-            <option value="exam">Exam access ({eligible})</option>
+            <option value="exam">Approved for exams ({eligible})</option>
             <option value="practice">
               Practice only ({students.length - eligible})
             </option>
-            <option value="pending">Waiting to join ({pending.length})</option>
+            <option value="pending">Invited ({pending.length})</option>
           </select>
           <button
             disabled={!visible.length && !waiting.length}
@@ -1375,7 +1397,7 @@ function ClassManager({
             <span>
               <b>{p.name}</b>
               <p>
-                {p.email} · {p.eligible ? "Exam roster" : "Practice only"}
+                {p.email} · {p.eligible ? "Approved for exams" : "Practice only"}
               </p>
             </span>
             <div className="actions">
@@ -1383,7 +1405,7 @@ function ClassManager({
                 <button
                   onClick={() =>
                     confirm(
-                      "Remove graded access?",
+                      "Remove exam access?",
                       p.email + " will keep practice access.",
                       "restrict",
                       { email: p.email },
@@ -1398,11 +1420,11 @@ function ClassManager({
                     act(
                       "roster",
                       { emails: [p.email] },
-                      "Added to the exam roster",
+                      "Student approved for exams",
                     )
                   }
                 >
-                  Allow exams
+                  Allow student to take exams
                 </button>
               )}
               <button
@@ -1425,12 +1447,12 @@ function ClassManager({
           <div key={email} className="hubRow">
             <span>
               {email}
-              <p>Waiting to join</p>
+              <p>Invited</p>
             </span>
             <button
               onClick={() =>
                 confirm(
-                  "Remove from exam roster?",
+                  "Cancel invitation?",
                   email + " will need to be added again for graded exams.",
                   "restrict",
                   { email },
@@ -1451,7 +1473,7 @@ function ClassManager({
           onClick={() =>
             confirm(
               "Delete class?",
-              "Students will lose access and the class code will stop working. The roster, quizzes and results will stay in Trash until you restore the class.",
+              "Students will lose access and the class code will stop working. The student list, quizzes and results will stay in Trash until you restore the class.",
               "deleteClass",
               { cid: room.id },
               room.name,
@@ -1486,8 +1508,8 @@ function Roster({ upload, busy, existing }) {
     >
       <p>
         Upload a CSV with an Email column or paste one address per line.
-        Students still need the class code or link. Adding a previously removed
-        student restores access.
+        Adding students approves them for graded exams. Share the code or link
+        separately. Adding a removed student restores their access.
       </p>
       <input
         aria-label="Import CSV"
@@ -1507,7 +1529,7 @@ function Roster({ upload, busy, existing }) {
       />
       <textarea
         rows="5"
-        aria-label="Roster emails"
+        aria-label="Student emails"
         value={text}
         onChange={(e) => {
           set(e.target.value);
@@ -1517,7 +1539,7 @@ function Roster({ upload, busy, existing }) {
       />
       <p>
         {additions.length} new · {parsed.emails.length - additions.length}{" "}
-        already on roster · {parsed.duplicates} duplicates · {parsed.invalid}{" "}
+        already added · {parsed.duplicates} duplicates · {parsed.invalid}{" "}
         invalid
       </p>
       {parsed.invalid > 0 && (
@@ -1538,7 +1560,7 @@ function Roster({ upload, busy, existing }) {
       )}
       {error && <p role="alert">{error}</p>}
       <button className="mainAction" disabled={blocked}>
-        Add to roster
+        Add students
       </button>
       <p>Up to 150 addresses per import.</p>
     </form>

@@ -38,6 +38,21 @@ function code(size) {
     (n) => alphabet[n % 32],
   ).join("");
 }
+// Classes created before class-level choices inherit their workspace setting.
+const invitedOnly = (room, space) => room.rosterOnly ?? (space.rosterOnly === true);
+function joiningMode(choice) {
+  check(["open", "invited"].includes(choice), "Choose who can join.", 400);
+  return choice === "invited";
+}
+function instituteDetails(body) {
+  const website = body.website ? label(body.website, 254) : "";
+  check(
+    !website || /^https?:\/\/[^\s/?#@]+\.[^\s/?#@]+(?:[/?#]\S*)?$/i.test(website),
+    "Enter a website starting with https:// or http://.",
+    400,
+  );
+  return { website, address: body.address ? label(body.address, 250) : "" };
+}
 const data = (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id }));
 async function count(query) {
   return query.count
@@ -153,6 +168,7 @@ export function workspaceService(db) {
               eligible: !!mine?.eligible,
             };
             if (owner || item.role === "teacher") {
+              item.rosterOnly = invitedOnly(c, info);
               item.teacher = c.teacher;
               item.code =
                 c.codeExpires > Date.now() &&
@@ -209,8 +225,10 @@ export function workspaceService(db) {
     if (user.platform)
       out.platform = data(await schools.get())
         .filter((s) => !s.deletedAt)
-        .map(({ id, name, kind, state, email, createdAt, owner }) => ({
+        .map(({ id, name, kind, state, email, createdAt, owner, website, address }) => ({
           canReview: owner !== user.uid,
+          website,
+          address,
           id,
           name,
           kind,
@@ -242,6 +260,7 @@ export function workspaceService(db) {
           state: institute ? "pending" : "active",
           owner: user.uid,
           email: user.email,
+          ...(institute ? instituteDetails(body) : {}),
           rosterOnly: institute && body.enrollment === "roster",
           createdAt: now,
         });
@@ -294,10 +313,10 @@ export function workspaceService(db) {
         // verified address. A link issued before a policy change also obeys it.
         const eligible =
           !staff && !!(await read(gradeAccess(room, user.email)));
-        if (!staff && info.rosterOnly === true) {
+        if (!staff && invitedOnly(c, info)) {
           check(
             eligible,
-            "This class requires a roster match. Ask your teacher to add your verified email.",
+            "Only invited students can join. Ask your teacher to add the email you use for EdCue.",
           );
         }
         const membership = space.collection("members").doc(user.uid),
@@ -428,7 +447,8 @@ export function workspaceService(db) {
         );
         return {};
       }
-      if (op === "class") {
+      if (op === "class" || op === "createClass") {
+        if (op === "createClass") joiningMode(body.joining);
         check(owner || member.role === "teacher");
         check(
           owner || !body.teacher || body.teacher === user.uid,
@@ -454,6 +474,7 @@ export function workspaceService(db) {
           name,
           teacher,
           code: token,
+          ...(body.joining === undefined ? {} : { rosterOnly: joiningMode(body.joining) }),
           department: body.department ? label(body.department) : "",
           createdAt: now,
         });
@@ -557,6 +578,12 @@ export function workspaceService(db) {
         log(tx, space, user, "Deleted class", c.name);
         return { wid: space.id };
       }
+      if (op === "classJoining") {
+        const rosterOnly = joiningMode(body.joining);
+        tx.update(room, { rosterOnly });
+        log(tx, space, user, "Changed who can join", c.name + (rosterOnly ? " · Invited students only" : " · Anyone with the code"));
+        return { wid: space.id, cid: room.id };
+      }
       if (op === "rotate" || op === "close") {
         const token = op === "rotate" ? code(8) : "";
         if (c.code) tx.delete(links.doc(c.code));
@@ -590,7 +617,7 @@ export function workspaceService(db) {
         const lead = await read(people.doc(c.teacher));
         check(
           !emails.has(lead?.email),
-          "The class teacher cannot be on the exam roster.",
+          "The class teacher cannot join as a student.",
           409,
         );
         const students = data(await tx.get(people)).filter(
@@ -672,7 +699,7 @@ export function workspaceService(db) {
       const descriptions = {
         close: "Closed enrollment",
         rotate: "Renewed code",
-        roster: "Updated exam roster",
+        roster: "Updated student list",
         remove: "Removed student",
         restrict: "Removed exam access",
         transfer: "Transferred class",

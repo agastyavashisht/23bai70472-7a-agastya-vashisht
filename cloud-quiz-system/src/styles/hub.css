@@ -485,9 +485,36 @@
 .hub .campusTable .actions{justify-content:flex-end}
 .hub .campusTable .actions button{min-height:34px;padding:6px 11px;font-size:13px}
 .hub .campusTable p{font-size:13px;margin:3px 0 0}
-.hub .policyRow>span{flex:1 1 260px}
-.hub .policyRow>strong{display:flex;align-items:center;gap:5px;font-size:14px;color:var(--green)}
-.hub .policyRow>svg{color:var(--green);margin-right:6px}
+.hub .joiningOptions {
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.hub .joiningOptions legend {font-size: 14px; font-weight: 600}
+.hub .joiningOptions label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+.hub .joiningOptions label:has(:checked) {
+  border-color: var(--green);
+  background: var(--tint);
+}
+.hub .joiningOptions input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  padding: 0;
+  flex: none;
+  accent-color: var(--green);
+}
+.hub .joiningOptions p {margin: 3px 0 0; font-size: 13px}
+.hub .joiningSummary {margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px}
 .hub .hubTabs button{white-space:nowrap}
 @media(max-width:1060px){
  .hub .campusTable :is(table,tbody,tr,td){display:block;width:100%}

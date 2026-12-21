@@ -35,7 +35,7 @@ export default function WorkspacePreview({ who, select, leave }) {
                   ? "Student · "
                   : ""}
               {id === "owner"
-                ? "Institute owner · Dr. Kavya Rao"
+                ? "Institute admin · Dr. Kavya Rao"
                 : id === "instructor"
                   ? "Invited teacher · instructor@example.edu"
                   : name}

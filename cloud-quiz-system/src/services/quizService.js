@@ -12,6 +12,17 @@ import {
   onSnapshot,
 } from "firebase/firestore";
 import { db } from "../firebase/firebase";
+import { apiFetch } from "./api";
+
+export async function assignedQuizzes(quizzes) {
+  if (!quizzes.some((q) => q.singleAttempt && q.audience)) return quizzes;
+  const { ids, active } = await apiFetch("/api/exams/assigned");
+  const visible = new Set([...ids, ...active]);
+  const running = new Set(active);
+  return quizzes
+    .filter((q) => !q.singleAttempt || q.audience !== "selected" || visible.has(q.id))
+    .map((q) => running.has(q.id) ? { ...q, resume: true } : q);
+}
 
 export const createQuiz = async (quizData) => {
   const ref = await addDoc(collection(db, "quizzes"), {
@@ -46,7 +57,7 @@ export const getQuizQuestions = async (quizId) => {
 };
 
 export function watchStudentDashboard(uid, receive, fail) {
-  let quizzes, attempts;
+  let quizzes, attempts, version = 0;
   const emit = () => {
     if (quizzes && attempts) receive([quizzes, attempts]);
   };
@@ -56,8 +67,14 @@ export function watchStudentDashboard(uid, receive, fail) {
       ? query(collection(db, "quizzes"), where("status", "==", "published"))
       : collection(db, "quizzes"),
     (snap) => {
-      quizzes = rows(snap);
-      emit();
+      const current = ++version;
+      assignedQuizzes(rows(snap)).then((list) => {
+        if (current !== version) return;
+        quizzes = list;
+        emit();
+      }).catch((err) => {
+        if (current === version) fail(err);
+      });
     },
     fail,
   );
@@ -70,6 +87,7 @@ export function watchStudentDashboard(uid, receive, fail) {
     fail,
   );
   return () => {
+    version++;
     a();
     b();
   };

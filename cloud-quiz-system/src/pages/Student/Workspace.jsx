@@ -150,15 +150,18 @@ export function ExamButton({ quiz, label = "View exam", primary = false }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const now = useClock();
+  const { profile } = useContext(AuthContext);
   const expired = quiz.deadline && at(quiz.deadline) <= now;
   if (expired) return <span className="quiet">Closed</span>;
-  if (import.meta.env.MODE === "demo" && quiz.practiceEndsAt) {
+  if (quiz.resume || (import.meta.env.MODE === "demo" && quiz.practiceEndsAt)) {
     return (
       <Link className={primary ? "solid" : "link"} to={"/quiz/" + quiz.id}>
         Resume exam <FiArrowUpRight />
       </Link>
     );
   }
+  if (quiz.singleAttempt && quiz.audience && profile?.eligible === false)
+    return <span className="quiet">Ask your teacher for exam approval.</span>;
   return (
     <>
       <button

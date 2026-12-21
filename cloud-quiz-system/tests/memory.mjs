@@ -23,6 +23,17 @@ export function memory() {
       where: (key2, op, value) =>
         collection(key, [...filters, [key2, op, value]], sort, cap),
       limit: (n) => collection(key, filters, sort, n),
+      select: (...fields) => ({
+        get: async () => {
+          const snap = await collection(key, filters, sort, cap).get();
+          return {
+            ...snap,
+            docs: snap.docs.map((d) => ({
+              ...d, data: () => Object.fromEntries(fields.map((f) => [f, d.data()[f]])),
+            })),
+          };
+        },
+      }),
       orderBy: (k, o) => collection(key, filters, [k, o], cap),
       get: async () => {
         const docs = await Promise.all(
@@ -36,7 +47,9 @@ export function memory() {
         );
         const out = docs.filter((d) =>
           filters.every(([k, op, v]) =>
-            op === "==" ? d.data()[k] === v : d.data()[k] <= v,
+            op === "array-contains"
+                ? d.data()[k]?.includes(v)
+                : op === "==" ? d.data()[k] === v : d.data()[k] <= v,
           ),
         );
         if (sort)

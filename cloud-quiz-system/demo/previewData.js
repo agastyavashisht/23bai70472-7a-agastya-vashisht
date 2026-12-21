@@ -17,7 +17,7 @@ function run(actor, payload) {
 const identities = {
   teacher: "Dr. Mehra",
   student: "Ananya Patel",
-  owner: "Institute owner",
+  owner: "Institute admin",
   instructor: "Invited teacher",
   admin: "Platform admin",
 };

@@ -1,7 +1,7 @@
 const priority = [
   "In progress",
   "Open",
-  "Roster required",
+  "Approval needed",
   "Draft",
   "Submitted",
   "Closed",
@@ -15,7 +15,7 @@ export function examState(item, now) {
   if (item.deadline && item.deadline <= now) return "Closed";
   if (item.duration <= 0 || (item.single && !item.deadline))
     return "Unavailable";
-  if (item.restricted) return "Roster required";
+  if (item.restricted) return "Approval needed";
   return "Open";
 }
 

@@ -340,3 +340,38 @@
   }
 }
 
+
+.teacher .examAudience {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+.teacher .examAudience legend {font-weight: 600; padding: 0 4px}
+.teacher .examAudience label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+  padding-block: 4px;
+}
+.teacher .examAudience input:is([type="checkbox"], [type="radio"]) {
+  margin: 0;
+  padding: 0;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  accent-color: var(--primary);
+}
+.teacher .examAudience .candidateList {
+  overflow-y: auto;
+  max-height: 210px;
+  background: var(--page);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.teacher .candidateList .quiet { display: block }

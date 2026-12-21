@@ -71,7 +71,7 @@ test("exam groups separate unfinished work from completed practice and other rol
     current,
     row,
     practice,
-    { ...row, state: "Roster required" },
+    { ...row, state: "Approval needed" },
     { ...row, state: "Closed" },
     { ...row, role: "teacher" },
   ];

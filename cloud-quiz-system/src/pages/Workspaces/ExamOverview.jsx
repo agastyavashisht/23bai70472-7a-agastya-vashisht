@@ -309,8 +309,8 @@ export function ExamRow({ item, now, open, manage, pick, resultsOnly }) {
           </p>
         )}
         {state === "Time up" && <p>Refresh to check for your result.</p>}
-        {state === "Roster required" && (
-          <p>Ask your teacher to add your email to the exam roster.</p>
+        {state === "Approval needed" && (
+          <p>Ask your teacher to approve you for exams.</p>
         )}
         {!student && !draft && (
           <p>
