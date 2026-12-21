@@ -126,6 +126,12 @@
   width: 18px;
   height: 18px;
 }
+.hub header .who {
+  max-width: min(42vw, 64ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hub button.brand,
 .hub .textButton {
   background: none;

@@ -308,10 +308,10 @@ export default function WorkspaceHub({
             aria-label="EdCue home"
             onClick={() => select("")}
           >
-            <EdCue />
+            <EdCue withName />
           </button>
           <div className="actions">
-            <span className="who">{email}</span>
+            <span className="who" title={email}>{email}</span>
             <button
               title="Refresh"
               aria-label="Refresh"
@@ -406,7 +406,6 @@ export default function WorkspaceHub({
           )}
           {data && !selected && (
             <>
-              <small>EdCue</small>
               <h1>
                 {recent || data.legacy || data.spaces.length || data.platform
                   ? "Welcome back"

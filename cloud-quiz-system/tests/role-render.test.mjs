@@ -218,9 +218,11 @@ test("render the owner directory and classroom screens with the correct user and
       ),
     );
     assert.ok(html.includes(name), account + " name");
-    assert.match(html, /class="edcue-mark"/);
+    assert.match(html, /class="edcue-lockup"/);
+    assert.match(html, /class="edcue-reverse"/);
+    assert.ok(html.includes('aria-label="EdCue · ' + role + ' home"'));
     assert.match(html, /alt="EdCue"/);
-    assert.doesNotMatch(html, /edcue-lockup|CloudQuiz/);
+    assert.doesNotMatch(html, /edcue-mark|CloudQuiz/);
     assert.ok(
       html.includes('aria-label="' + role + '"'),
       account + " navigation",

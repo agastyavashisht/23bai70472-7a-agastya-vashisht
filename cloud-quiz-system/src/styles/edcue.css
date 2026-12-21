@@ -1,4 +1,4 @@
-/* Keep the supplied 3:1 lockup on both account screens. */
+/* Keep the supplied artwork at its original 3:1 ratio. */
 .edcue-lockup,
 .edcue-mark {
   display: block;
@@ -18,11 +18,11 @@
   height: auto;
   max-width: none;
 }
-/* Only the lettering needs extra contrast on the charcoal header. */
+/* Lighten only the lettering on dark backgrounds. */
 .edcue-lockup .edcue-reverse {
   display: none;
 }
-.cq:not(.cq-light) .edcue-lockup .edcue-reverse {
+:is(.cq:not(.cq-light), .hub.dim, .student.night) .edcue-lockup .edcue-reverse {
   display: block;
   position: absolute;
   inset: 0;
@@ -41,7 +41,7 @@
   /* Square viewport covering only the first 750 pixels. */
   width: 289.6%;
 }
-:is(.hub.dim, .student.night) .edcue-mark {
+:is(.hub.dim, .student.night) .edcue-lockup {
   filter: drop-shadow(0 0 1px #d1f0dd99);
 }
 @media (max-width: 840px) {
@@ -55,5 +55,37 @@
 @media (max-width: 340px) {
   .edcue-lockup {
     width: 98px;
+  }
+}
+
+/* Reserve the cloud first. Let the controls take their natural width,
+   then grow the home link into the remaining room. */
+.hub button.brand,
+.student a.wordmark {
+  container: edcue / inline-size;
+  box-sizing: content-box;
+  flex: 1 0 42px;
+  max-width: 144px;
+  height: 48px;
+  justify-content: flex-start;
+}
+@media (max-width: 840px) {
+  .hub button.brand,
+  .student a.wordmark {
+    max-width: 123px;
+    height: 41px;
+  }
+}
+:where(.hub .brand, .student .wordmark) .edcue-lockup {
+  width: 100%;
+}
+@container edcue (width < 108px) {
+  /* Use the same 750px crop as the standalone cloud. */
+  .edcue-lockup {
+    width: 42px;
+    aspect-ratio: 750 / 724;
+  }
+  .edcue-lockup img {
+    width: 289.6%;
   }
 }

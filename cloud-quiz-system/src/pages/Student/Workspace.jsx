@@ -74,7 +74,7 @@ export default function Workspace({
       <aside className={open ? "expanded" : ""}>
         <div className="spread">
           <Link className="wordmark" to={home} aria-label={`EdCue · ${role} home`}>
-            <EdCue />
+            <EdCue withName />
           </Link>
           <button
             className="mobile"

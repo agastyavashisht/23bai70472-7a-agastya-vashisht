@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { sampleServices } from "../demo/build.mjs";
 import { readFileSync } from "node:fs";
 
-test("EdCue lettering stays on both account screens and the hub uses the cloud alone", async (t) => {
+test("EdCue lettering is available on account screens and the workspace home button", async (t) => {
   const server = await createServer({
     mode: "demo",
     configFile: false,
@@ -55,7 +55,8 @@ test("EdCue lettering stays on both account screens and the hub uses the cloud a
       assert.doesNotMatch(markup, /CloudQuiz|edcue-mark/);
     }
     const hub = renderToString(h(Hub, { preview: true, accountId: "test" }));
-    assert.match(hub, /class="edcue-mark"/);
-    assert.doesNotMatch(hub, /edcue-lockup|CloudQuiz/);
+    assert.match(hub, /aria-label="EdCue home"[^>]*><span class="edcue-lockup"/);
+    assert.match(hub, /class="edcue-reverse"/);
+    assert.doesNotMatch(hub, /edcue-mark|CloudQuiz/);
   }
 });
