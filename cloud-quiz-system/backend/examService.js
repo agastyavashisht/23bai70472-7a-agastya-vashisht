@@ -33,7 +33,11 @@ export function createExamService(db, authorizeStart) {
         if (action !== "start" || !session)
           throw problem(409, "This session is no longer available. Check your attempt history.");
       }
+      // Browser readiness is a client signal, never a substitute for authorization.
+      const ready = input?.cameraReady === true && input?.fullscreen === true;
       if (action === "start") {
+        if (session?.singleAttempt && !ready && Date.now() < session.endsAt)
+          return { requiresSetup: true };
         if (!session) {
           const quizRef = db.collection("quizzes").doc(quizId);
           const quiz = await tx.get(quizRef);
@@ -43,6 +47,8 @@ export function createExamService(db, authorizeStart) {
             const completed = await tx.get(db.collection("completedExams").doc(key));
             if (completed.exists) return { resultId: completed.data().resultId };
           }
+          if (quiz.data().singleAttempt && !ready)
+            return { requiresSetup: true };
           const questions = await tx.get(quizRef.collection("questions"));
           session = begin(
             { ...quiz.data(), id: quizId },
@@ -61,6 +67,8 @@ export function createExamService(db, authorizeStart) {
       if (!session || input?.id !== session.id) throw problem(409, "Reopen the exam to resume.");
       const now = Date.now();
       if (now >= session.endsAt) return finish(tx, ref, session, now);
+      if (action === "submit" && session.singleAttempt && !ready)
+        throw problem(428, "Reconnect your camera and enter fullscreen to submit.");
       if (!Number.isSafeInteger(input.revision))
         throw problem(400, "Invalid revision.");
       // A tab can have several requests in flight. A different tab may take over

@@ -1,3 +1,4 @@
+import { useVerificationCooldown, verificationError } from "./useVerificationCooldown";
 import AuthLayout, { Field } from "../../components/CloudGuide";
 import { FiArrowRight } from "react-icons/fi";
 import { FcGoogle } from "react-icons/fc";
@@ -23,6 +24,7 @@ import {
 import { invitationCode } from "../../utils/teacherInvitation";
 
 export default function Login() {
+  const { seconds, reserve } = useVerificationCooldown();
   const invite = invitationCode(useLocation().hash.slice(1));
   const [loginId, setLoginId] = useState("");
   const saved = useSyncExternalStore(observeAdminShortcut, readAdminShortcut);
@@ -72,7 +74,7 @@ export default function Login() {
         // Check if email exists in Firestore but wrong password
         setStatusModal({ type: "invalid" });
       } else {
-        error(err.message, 4000);
+        error(err.code === "auth/too-many-requests" ? verificationError(err) : err.message, 4000);
       }
     }
   };
@@ -82,7 +84,7 @@ export default function Login() {
       await signInWithPopup(auth, googleProvider);
       enter();
     } catch (err) {
-      error(err.message, 4000);
+      error(err.code === "auth/too-many-requests" ? verificationError(err) : err.message, 4000);
     }
   };
 
@@ -96,7 +98,7 @@ export default function Login() {
       await sendPasswordResetEmail(auth, email);
       success("Password reset email sent!", 3000);
     } catch (err) {
-      error(err.message, 4000);
+      error(err.code === "auth/too-many-requests" ? verificationError(err) : err.message, 4000);
     }
   };
 
@@ -106,6 +108,7 @@ export default function Login() {
       info("Enter your email and password first.", 3000);
       return;
     }
+    if (!reserve()) return;
     try {
       const userCred = await signInWithEmailAndPassword(auth, email, password);
       try {
@@ -116,7 +119,7 @@ export default function Login() {
       success("Verification email resent! Check your inbox.", 4000);
       setShowResendVerify(false);
     } catch (err) {
-      error(err.message, 4000);
+      error(verificationError(err), 5000);
     }
   };
 
@@ -164,7 +167,9 @@ export default function Login() {
       {showResendVerify && !blocked && (
         <p className="cq-note">
           Email not verified. Check your inbox.{" "}
-          <button onClick={handleResendVerification}>Resend email</button>
+          <button disabled={seconds > 0} onClick={handleResendVerification}>
+            {seconds ? `Resend in ${seconds}s` : "Resend email"}
+          </button>
         </p>
       )}
       <form onSubmit={handleLogin}>

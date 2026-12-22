@@ -18,6 +18,7 @@ export function openPreview(video, onReady, onError, devices = navigator.mediaDe
   function close() {
     if (closed) return;
     closed = true;
+    track?.removeEventListener("mute", disconnected);
     track?.removeEventListener("ended", disconnected);
     if (video.srcObject === stream) video.srcObject = null;
     release(stream);
@@ -49,9 +50,11 @@ export function openPreview(video, onReady, onError, devices = navigator.mediaDe
       }
       track = stream.getVideoTracks()[0];
       if (!track || track.readyState === "ended") return disconnected();
+      track.addEventListener("mute", disconnected);
       track.addEventListener("ended", disconnected);
       video.srcObject = stream;
       await video.play();
+      if (track.muted) return disconnected();
       if (!closed) onReady();
     } catch (err) {
       fail(messages[err.name] || "Couldn’t start the preview. Check your camera and try again.");

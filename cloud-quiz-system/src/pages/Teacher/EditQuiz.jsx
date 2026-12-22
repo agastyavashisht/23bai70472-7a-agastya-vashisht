@@ -397,8 +397,8 @@ export default function EditQuiz() {
               </label>
               <p>
                 {singleAttempt
-                  ? "Scores appear on submission. Answer review opens at the deadline set when the student starts."
-                  : "Students can review answers after submitting and try again."}
+                  ? "Camera and fullscreen are required. Scores appear on submission. Answer review opens at the deadline set when the student starts."
+                  : "Camera and fullscreen are optional. Students can review answers after submitting and try again."}
               </p>
               {inClass && singleAttempt && (
                 <ExamAudience value={audience} change={setAudience}

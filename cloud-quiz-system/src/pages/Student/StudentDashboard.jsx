@@ -303,7 +303,7 @@ function Overview({ open, subjects, items, stats }) {
                 </span>
                 <span>
                   <FiVideo />
-                  {import.meta.env.MODE === "demo" ? "Camera optional" : "Camera required"}
+                  {import.meta.env.MODE === "demo" || !next.singleAttempt ? "Camera optional" : "Camera and fullscreen required"}
                 </span>
               </div>
               <div className="row">

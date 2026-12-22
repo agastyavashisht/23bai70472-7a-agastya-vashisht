@@ -1,3 +1,4 @@
+import { useVerificationCooldown, verificationError } from "./useVerificationCooldown";
 import AuthLayout, { Field } from "../../components/CloudGuide";
 import { FiArrowRight } from "react-icons/fi";
 import { FcGoogle } from "react-icons/fc";
@@ -16,6 +17,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
 import { isRetiredAccount } from "./retiredAccounts";
 export default function Signup() {
+  const { seconds, reserve } = useVerificationCooldown();
   const invite = invitationCode(useLocation().hash.slice(1));
   const loginTo = invite ? "/#" + invite : "/";
   const [step, setStep] = useState(1);
@@ -78,11 +80,12 @@ export default function Signup() {
       setCreatedUser(userCred.user);
       setStep(2);
       try {
+        reserve();
         await sendEmailVerification(userCred.user);
         success("Verification email sent.");
-      } catch {
+      } catch (err) {
         warning(
-          "Your profile was saved. Use Resend verification email to try again.",
+          "Your profile was saved. " + verificationError(err),
           6000,
         );
       }
@@ -96,13 +99,13 @@ export default function Signup() {
   };
 
   const handleResend = async () => {
-    if (!createdUser) return;
+    if (!createdUser || resending || !reserve()) return;
     setResending(true);
     try {
       await sendEmailVerification(createdUser);
       success("Verification email resent! 📬", 3000);
-    } catch {
-      error("Could not resend. Try again in a minute.", 3000);
+    } catch (err) {
+      error(verificationError(err), 5000);
     } finally {
       setResending(false);
     }
@@ -143,9 +146,9 @@ export default function Signup() {
         <button
           className="cq-outline"
           onClick={handleResend}
-          disabled={resending}
+          disabled={resending || seconds > 0}
         >
-          {resending ? "Sending…" : "Resend verification email"}
+          {resending ? "Sending…" : seconds ? `Resend in ${seconds}s` : "Resend verification email"}
         </button>
         <button onClick={handleCancel}>Use a different email</button>
       </AuthLayout>

@@ -225,9 +225,9 @@ function Review({ quiz, close, start }) {
       )}
       <p className="row">
         <FiVideo />
-        {import.meta.env.MODE === "demo"
-          ? "You can turn on a private camera preview during practice. No recording or monitoring."
-          : "Allow camera access for exam monitoring."}
+        {import.meta.env.MODE === "demo" || !quiz.singleAttempt
+          ? "You can turn on a private camera preview during practice. Camera and fullscreen are optional."
+          : "Camera and fullscreen are required throughout this exam. Leaving fullscreen counts as an activity alert. The timer continues during interruptions."}
       </p>
       <p>
         {import.meta.env.MODE === "demo"

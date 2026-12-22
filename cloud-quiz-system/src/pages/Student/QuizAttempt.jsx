@@ -17,6 +17,10 @@ import { questionMap } from "../../utils/questionTools";
 import "../../styles/practice.css";
 
 const practice = import.meta.env.MODE === "demo";
+function liveCamera(stream) {
+  const track = stream?.getVideoTracks()[0];
+  return track?.readyState === "live" && track.enabled && !track.muted;
+}
 
 export default function QuizAttempt() {
   const { quizId } = useParams();
@@ -41,8 +45,14 @@ function Attempt({ quizId }) {
 
   const [activityCount, setActivityCount] = useState(0);
   const previousAnalysis = useRef({});
-  const [cameraError, setCameraError] = useState("");
-  const [cameraAttempt, reconnect] = useState(0);
+  const [required, setRequired] = useState(false);
+  const [admitted, setAdmitted] = useState(false);
+  const [stream, setStream] = useState(null);
+  const [full, setFull] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [setupError, setSetupError] = useState("");
+  const release = useRef(null);
+  const lastLeave = useRef(0);
   const [modelFailed, setModelFailed] = useState(false);
 
   // Report and comment states
@@ -54,7 +64,7 @@ function Attempt({ quizId }) {
   const [aiDetections, setAiDetections] = useState([]);
   const [monitoringState, setMonitoringState] = useState({});
   const headingRef = useRef(null);
-  const [videoReady, setVideoReady] = useState(false);
+
   const lastAlertTimeRef = useRef(0);
   const alertCooldown = 10000; // 10 seconds cooldown between alerts
   const [recentDetection, setRecentDetection] = useState(null); // Show recent detection without blocking
@@ -92,6 +102,64 @@ function Attempt({ quizId }) {
     },
     [navigate, sessionKey],
   );
+  const fullscreenExit = useEffectEvent(() => {
+    if (!quizInfo || !full || submittingRef.current || conflict || timeLeft <= 0) return;
+    const now = Date.now();
+    if (now - lastLeave.current > 1200) {
+      lastLeave.current = now;
+      setActivityCount((count) => count + 1);
+    }
+  });
+  useEffect(() => {
+    if (!required) return;
+    function changed() {
+      if (document.fullscreenElement !== document.documentElement) fullscreenExit();
+      setFull(document.fullscreenElement === document.documentElement);
+    }
+    changed();
+    document.addEventListener("fullscreenchange", changed);
+    return () => {
+      document.removeEventListener("fullscreenchange", changed);
+      release.current?.();
+      if (document.fullscreenElement === document.documentElement)
+        document.exitFullscreen().catch(() => {});
+    };
+  }, [required]);
+
+  function connect() {
+    setSetupError("");
+    setWaiting(true);
+    release.current?.();
+    const preview = document.createElement("video");
+    preview.muted = true;
+    preview.playsInline = true;
+    release.current = openPreview(preview, () => {
+      setStream(preview.srcObject);
+      setWaiting(false);
+    }, (message) => {
+      setStream(null);
+      setWaiting(false);
+      setSetupError(message);
+    });
+  }
+
+  async function enter() {
+    setSetupError("");
+    try {
+      const root = document.documentElement;
+      if (document.fullscreenElement !== root) await root.requestFullscreen();
+      if (document.fullscreenElement !== root || !liveCamera(stream))
+        throw new Error();
+      setFull(true);
+      if (!admitted) {
+        setLoading(true);
+        setAdmitted(true);
+      }
+    } catch {
+      setSetupError("Camera and fullscreen are required. Allow both in a supported browser and retry.");
+    }
+  }
+
   useEffect(() => {
     let live = true;
     active.current = true;
@@ -100,9 +168,16 @@ function Attempt({ quizId }) {
         const data = await examRequest(
           quizId,
           "start",
-          resumeId ? {id: resumeId} : practice ? {} : { id: sessionStorage.getItem(sessionKey) },
+          {
+            ...(resumeId ? { id: resumeId } : practice ? {} : { id: sessionStorage.getItem(sessionKey) }),
+            ...(admitted ? { cameraReady: true, fullscreen: true } : {}),
+          },
         );
         if (!live) return;
+        if (data.requiresSetup) {
+          setRequired(true);
+          return;
+        }
         if (data.resultId) {
           result(data.resultId);
           return;
@@ -138,7 +213,7 @@ function Attempt({ quizId }) {
       active.current = false;
       clearTimeout(saveTimer.current);
     };
-  }, [quizId, currentUser.uid, sessionKey, result, resumeId]);
+  }, [quizId, currentUser.uid, sessionKey, result, resumeId, admitted]);
 
   const payload = useCallback(() => {
     return {
@@ -275,7 +350,11 @@ function Attempt({ quizId }) {
     setSubmitFailed(false);
     setReview(false);
     try {
-      const response = await examRequest(quizId, "submit", payload());
+      const response = await examRequest(quizId, activityCount >= 10 && required ? "save" : "submit", {
+        ...payload(),
+        cameraReady: liveCamera(stream),
+        fullscreen: document.fullscreenElement === document.documentElement,
+      });
       result(response.resultId);
     } catch (e) {
       if (!active.current) return;
@@ -287,13 +366,7 @@ function Attempt({ quizId }) {
         setSubmitFailed(false);
         return;
       }
-      if (e.status === 413) {
-        setVideoReady(false);
-        setAiMonitoringActive(false);
-        setMonitoringState({});
-        setModelFailed(false);
-        setCameraError("");
-      }
+      if (e.status === 428) setFull(false);
       setSubmitting(false);
       setSubmitFailed(e.status !== 413);
       error(e.message);
@@ -309,8 +382,9 @@ function Attempt({ quizId }) {
   }, [quizInfo, index, showReview]);
 
   useEffect(() => {
-    if (practice || !quizInfo || loading || locked || !videoRef.current) return;
+    if (!required || !quizInfo || loading || locked || !videoRef.current || !stream || !full) return;
     const video = videoRef.current;
+    video.srcObject = stream;
     let cancelled = false;
     let interval;
     let detecting = false;
@@ -320,7 +394,6 @@ function Attempt({ quizId }) {
       clearInterval(interval);
     }
     async function ready() {
-      setVideoReady(true);
       let model;
       try {
         model = await loadFaceDetectionModel();
@@ -343,24 +416,12 @@ function Attempt({ quizId }) {
         }
       }, 5000);
     }
-    const release = openPreview(video, ready, (reason) => {
-      stopMonitoring();
-      setVideoReady(false);
-      setAiMonitoringActive(false);
-      setMonitoringState({});
-      setCameraError(reason);
-    });
+    ready();
     return () => {
       stopMonitoring();
-      release();
+      video.srcObject = null;
     };
-  }, [quizInfo, loading, locked, cameraAttempt]);
-
-  function retryCamera() {
-    setCameraError("");
-    setModelFailed(false);
-    reconnect((n) => n + 1);
-  }
+  }, [quizInfo, loading, locked, required, stream, full]);
 
   const performFaceDetection = useEffectEvent(async (video, cancelled) => {
     try {
@@ -411,13 +472,12 @@ function Attempt({ quizId }) {
 
   /* ================= TAB + COPY DETECTION ================= */
   useEffect(() => {
-    if (!quizInfo || practice || locked) return;
-    let lastLeave = 0;
+    if (!quizInfo || !required || locked || !stream || !full) return;
     function handleBlur() {
       const now = Date.now();
-      if (now - lastLeave > 1200 && !submittingRef.current) {
+      if (now - lastLeave.current > 1200 && !submittingRef.current) {
         setActivityCount((n) => n + 1);
-        lastLeave = now;
+        lastLeave.current = now;
       }
     }
     function handleVisibility() {
@@ -440,13 +500,32 @@ function Attempt({ quizId }) {
       document.removeEventListener("copy", handleCopy);
       document.removeEventListener("contextmenu", handleRightClick);
     };
-  }, [quizInfo, locked]);
+  }, [quizInfo, locked, required, stream, full]);
 
   if (loading)
     return (
       <div className="student empty" role="status">
         Preparing exam…
       </div>
+    );
+  if (required && !issue && (!admitted || !stream || !full))
+    return (
+      <main className="student empty">
+        <h2>{quizInfo ? "Exam interrupted" : "Exam setup"}</h2>
+        <p>Camera and fullscreen are required throughout this exam.</p>
+        <p>Leaving fullscreen counts as an activity alert. An existing timer continues running.</p>
+        {setupError && <p role="alert">{setupError}</p>}
+        {!stream ? (
+          <button className="solid" disabled={waiting} onClick={connect}>
+            {waiting ? "Waiting for camera permission…" : "Enable camera"}
+          </button>
+        ) : (
+          <button className="solid" onClick={enter}>
+            {full ? "Continue to exam" : "Enter fullscreen and continue"}
+          </button>
+        )}
+        <Link to="/student?tab=tests">Back to exams</Link>
+      </main>
     );
   if (!quizInfo || !questions.length)
     return (
@@ -477,7 +556,7 @@ function Attempt({ quizId }) {
             {quizInfo.title !== quizInfo.topic && <p>{quizInfo.topic}</p>}
           </div>
           {!locked &&
-            (practice ? (
+            (!required ? (
               <PracticeCamera />
             ) : (
               <section className="camera-dock" aria-label="Exam camera">
@@ -486,16 +565,10 @@ function Attempt({ quizId }) {
                   autoPlay
                   muted
                   playsInline
-                  hidden={!!cameraError}
                   aria-label="Your camera preview"
                 />
-                {cameraError ? (
-                  <button type="button" className="outline" onClick={retryCamera}>
-                    Retry camera
-                  </button>
-                ) : (
-                  <div className="camera-info">
-                    <strong role="status">{videoReady ? "Camera on" : "Starting camera…"}</strong>
+                <div className="camera-info">
+                    <strong role="status">Camera on</strong>
                     <p>
                       {aiMonitoringActive
                         ? "AI monitoring active"
@@ -507,7 +580,6 @@ function Attempt({ quizId }) {
                         " · Faces: " + monitoringState.faceCount}
                     </p>
                   </div>
-                )}
               </section>
             ))}
           <span className={"row exam-time" + (timeLeft <= 60 ? " urgent" : "")} role="timer">
@@ -538,16 +610,12 @@ function Attempt({ quizId }) {
               <button onClick={() => window.location.reload()}>Reload saved answers</button>
             </div>
           )}
-          {modelFailed && !locked && !cameraError && (
+          {modelFailed && !locked && (
             <p role="status" className="warn">
               Monitoring unavailable. This technical issue does not count as an activity alert.
             </p>
           )}
-          {cameraError && !locked && (
-            <p role="alert" className="warn">
-              {cameraError}
-            </p>
-          )}
+
           {activityCount > 0 && (
             <p className="warn" role="alert">
               Activity alerts: {activityCount}. {activityCount >= 5 && "Attempt flagged. "}The exam
