@@ -31,6 +31,13 @@ function emailOf(value) {
   );
   return email;
 }
+function invitationEmail(value) {
+  const email = emailOf(value);
+  check(!/[<>,;:"\\\u0000-\u001f\u007f]/.test(email), "Enter a single teacher email address.", 400);
+  check(!["admin@quiz.com", "teacher@quiz.com", "student@quiz.com"].includes(email),
+    "Use a teacher’s real email address.", 400);
+  return email;
+}
 function code(size) {
   const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   return Array.from(
@@ -245,6 +252,28 @@ export function workspaceService(db) {
     return db.runTransaction(async (tx) => {
       const read = async (ref) => (await tx.get(ref)).data();
       const now = Date.now();
+      if (["inviteTeacher", "cancelTeacherInvite", "teacherInvites"].includes(op)) {
+        check(user.platform === true);
+        const pending = data(await tx.get(links.where("issuer", "==", user.uid)))
+          .filter((l) => l.kind === "platformTeacher");
+        if (op === "teacherInvites")
+          return { invitations: pending.filter((l) => l.expires > now) };
+        if (op === "cancelTeacherInvite") {
+          const found = pending.find((l) => l.id === body.code);
+          check(found, "This invitation is no longer pending.", 404);
+          tx.delete(links.doc(found.id));
+          return {};
+        }
+        const email = invitationEmail(body.email);
+        check(email !== user.email, "You already have admin access.", 409);
+        const token = code(26);
+        for (const item of pending)
+          if (item.email === email) tx.delete(links.doc(item.id));
+        tx.create(links.doc(token), {
+          issuer: user.uid, email, kind: "platformTeacher", expires: now + 7 * 86400000,
+        });
+        return { code: token, email, workspace: "EdCue teacher dashboard" };
+      }
       if (op === "create") {
         const institute = body.kind === "institute",
           name = label(body.name);
@@ -288,6 +317,23 @@ export function workspaceService(db) {
           "This invitation expired or was withdrawn.",
           404,
         );
+        if (link.kind === "platformTeacher") {
+          check(user.email === link.email, "Sign in with the email address that was invited.");
+          const users = db.collection("users");
+          const issuer = await read(users.doc(link.issuer));
+          check(issuer?.role === "admin" && issuer.approved === true && !issuer.suspended,
+            "This invitation is no longer active.");
+          const ref = users.doc(user.uid), current = await read(ref);
+          check(!current || (current.role === "teacher" && !current.suspended &&
+            current.email?.toLowerCase() === user.email),
+            "Your existing account has a different role. Contact the admin before continuing.", 409);
+          if (op === "preview")
+            return { workspace: "EdCue teacher dashboard", room: "", role: "teacher", platformTeacher: true };
+          if (current) tx.update(ref, { approved: true });
+          else tx.create(ref, { ...profile(user, "teacher"), createdAt: now });
+          tx.delete(invite);
+          return { platformTeacher: true };
+        }
         const space = schools.doc(link.wid),
           info = await read(space);
         check(
@@ -496,7 +542,7 @@ export function workspaceService(db) {
           log(tx, space, user, "Revoked invitation", item.email);
           return {};
         }
-        const email = emailOf(body.email),
+        const email = invitationEmail(body.email),
           token = code(26);
         check(email !== user.email, "You can already teach as the owner.", 409);
         const previous = data(
@@ -511,7 +557,7 @@ export function workspaceService(db) {
           expires: now + 7 * 86400000,
         });
         log(tx, space, user, "Invited teacher", email);
-        return { code: token };
+        return { code: token, email, workspace: info.name };
       }
       if (op === "removeStaff") {
         check(owner && body.uid !== user.uid);
