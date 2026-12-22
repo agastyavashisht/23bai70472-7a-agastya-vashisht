@@ -1,0 +1,39 @@
+name: EdCue live checks
+on:
+  push:
+    branches: [codex/edcue-live-checks]
+permissions:
+  contents: read
+jobs:
+  public-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check public app and invitation page
+        run: |
+          for path in / /invite /workspaces /signup; do
+            curl -fsSL --max-time 40 "https://cloud-quiz-systemmm.vercel.app$path" -o page
+            grep -q 'id="root"' page
+            echo "$path responded"
+          done
+      - name: Check backend health
+        if: always()
+        run: |
+          curl -fsS --retry 2 --max-time 75 https://cloud-quiz-n0m0.onrender.com/health | jq -e '.status == "ok"'
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: cloud-quiz-system
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+        if: always()
