@@ -571,3 +571,18 @@ export async function apiFetch(path, options = {}) {
   }
   throw Error("This feature requires a live account. No data was sent.");
 }
+
+const sampleInvites = new Map();
+export async function workspaceRequest({ action, email, code }) {
+  if (action === "inviteTeacher") {
+    const address = email.trim().toLowerCase();
+    const key = id();
+    sampleInvites.set(address, { id: key, email: address, expires: Date.now() + 7 * day });
+    return { delivery: "demo" };
+  }
+  if (action === "cancelTeacherInvite") {
+    for (const item of sampleInvites.values())
+      if (item.id === code) sampleInvites.delete(item.email);
+  }
+  return { invitations: [...sampleInvites.values()] };
+}

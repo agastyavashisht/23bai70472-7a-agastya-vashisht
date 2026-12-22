@@ -32,6 +32,7 @@ import { landingTab, teachingRooms } from "./tasks";
 import { QuizStart, ReviewQueue, HomeSpaces } from "./QuickTasks";
 import ExamOverview from "./ExamOverview";
 import EdCue from "../../components/EdCue";
+import { invitationMessage, teacherCode } from "../../utils/teacherInvitation";
 
 const totalLabel = (n, noun, plural = noun + "s") =>
   n + " " + (n === 1 ? noun : plural);
@@ -44,7 +45,7 @@ const date = (n) =>
 const link = (code) =>
   import.meta.env.MODE === "demo"
     ? code
-    : location.origin + "/workspaces#" + code;
+    : location.origin + (teacherCode(code) ? "/invite#" : "/workspaces#") + code;
 function Copy({
   value,
   label = import.meta.env.MODE === "demo" ? "Copy code" : "Copy link",
@@ -88,6 +89,7 @@ export default function WorkspaceHub({
   leave,
   open: enterRoom,
   invitation = "",
+  studentClass = "",
   onJoined,
   legacy,
   preview = false,
@@ -141,6 +143,10 @@ export default function WorkspaceHub({
     fail("");
     say("");
   }
+  function addStudents(id, wid = space.id) {
+    select(wid, id);
+    show("roster");
+  }
   function close() {
     show("");
     confirmInvite(null);
@@ -164,6 +170,20 @@ export default function WorkspaceHub({
             invitation,
           ),
         );
+        if (studentClass === "choose" && !invitation) {
+          pick("");
+          show("chooseClass");
+        } else if (studentClass && !invitation) {
+          const managed = result.spaces.find((s) =>
+            s.rooms.some((c) => c.id === studentClass && c.people && c.roster),
+          );
+          if (managed) {
+            select(managed.id, studentClass);
+            show("roster");
+          } else {
+            fail("This class is unavailable. Ask the institute admin or the assigned teacher to add students.");
+          }
+        }
         if (!invitation && !result.spaces.length && !preview) {
           try {
             const key = "cq:intent:" + accountId;
@@ -180,7 +200,7 @@ export default function WorkspaceHub({
     return () => {
       mounted = false;
     };
-  }, [request, invitation, preview, accountId, recentStorage]);
+  }, [request, invitation, preview, accountId, recentStorage, studentClass]);
   useEffect(() => {
     if (panel) dialog.current?.showModal();
     else dialog.current?.close();
@@ -202,7 +222,13 @@ export default function WorkspaceHub({
         confirmInvite(out);
         return;
       }
-      if (action === "join") clearInvite();
+      if (action === "join") {
+        clearInvite();
+        if (out.platformTeacher) {
+          window.location.replace("/teacher");
+          return;
+        }
+      }
       close();
       const refreshed =
         action === "home" ? out : await request({ action: "home" });
@@ -220,7 +246,7 @@ export default function WorkspaceHub({
           ?.rooms.some((r) => r.id === room.id)
       )
         select(space.id);
-      say(message);
+      say(action === "invite" && !preview ? invitationMessage(out) : message);
     } catch (e) {
       fail(e.message);
     } finally {
@@ -241,7 +267,8 @@ export default function WorkspaceHub({
     join: "Join with an invitation",
     class: "Create a class",
     invite: "Invite a teacher",
-    roster: "Add students",
+    chooseClass: "Add students",
+    roster: "Add students to " + (room?.name || "class"),
     transfer: "Reassign class",
     notice: "Class announcement",
     confirm: confirmation?.title,
@@ -297,6 +324,9 @@ export default function WorkspaceHub({
       {error}
     </div>
   );
+  const managedClasses = data?.spaces.flatMap((s) =>
+    s.rooms.filter((c) => c.people && c.roster).map((c) => ({ space: s, room: c })),
+  ) || [];
   const ownerTools = owner && space.kind === "institute";
   return (
     <div className={"hub" + (dark ? " dim" : "")}>
@@ -340,6 +370,9 @@ export default function WorkspaceHub({
             <FiHome />
             {data?.spaces.length ? "Home" : "Get started"}
           </button>
+          {managedClasses.length > 0 && (
+            <button onClick={() => show("chooseClass")}><FiUsers /> Add students</button>
+          )}
           <small>Workspaces</small>
           {data?.spaces.map((s) => (
             <button
@@ -712,6 +745,7 @@ export default function WorkspaceHub({
                           key={space.id}
                           space={space}
                           manage={manageRoom}
+                          addStudents={addStudents}
                           open={open}
                         />
                       ) : (
@@ -744,6 +778,9 @@ export default function WorkspaceHub({
                                       </p>
                                     </span>
                                     <div className="actions">
+                                      {c.roster && (
+                                        <button onClick={() => addStudents(c.id)}>Add students</button>
+                                      )}
                                       {c.people && (
                                         <button
                                           onClick={() => manageRoom(c.id)}
@@ -871,6 +908,13 @@ export default function WorkspaceHub({
                               </span>
                               <div className="actions">
                                 <Copy value={link(i.id)} />
+                                {!preview && (
+                                  <button disabled={busy} onClick={() => confirm(
+                                    "Resend invitation?",
+                                    "Send a new link to " + i.email + " and disable the previous link.",
+                                    "invite", { email: i.email },
+                                  )}>Resend</button>
+                                )}
                                 <button
                                   onClick={() =>
                                     act(
@@ -964,13 +1008,37 @@ export default function WorkspaceHub({
           </button>
         </div>
         {panel && warning}
-        {panel === "quiz" && space ? (
+        {panel === "chooseClass" ? (
+          <div className="hubList">
+            {managedClasses.length ? (
+              <>
+                <p>Choose a class to add student emails and approve exam access.</p>
+                {managedClasses.map(({ space: s, room: c }) => (
+                  <button className="hubRow" key={c.id} onClick={() => addStudents(c.id, s.id)}>
+                    <span>{c.name} · {s.name}</span>
+                    <FiArrowRight />
+                  </button>
+                ))}
+              </>
+            ) : (
+              <>
+                <p>Only institute owners and assigned teachers can add students to a class.
+                  Create a class in your own workspace or ask an institute owner to assign you one.</p>
+                <button className="mainAction" onClick={() => select("")}>Open workspaces</button>
+              </>
+            )}
+          </div>
+        ) : panel === "quiz" && space ? (
           <QuizStart space={space} current={room} open={open} close={close} />
-        ) : panel === "roster" ? (
+        ) : panel === "roster" && room?.roster ? (
           <Roster
             existing={room.roster}
             busy={busy}
-            upload={(emails) => act("roster", { emails }, "Student list updated")}
+            upload={(emails) => act("roster", { emails },
+              "Student list updated. " + (room.code
+                ? "Share the class code or link with your students."
+                : "Generate a class code and share it with your students."),
+            )}
           />
         ) : (
           <form key={panel} onSubmit={submit}>
@@ -1084,11 +1152,9 @@ export default function WorkspaceHub({
                   <input name="email" type="email" required />
                 </label>
                 <p>
-                  Share the private {preview ? "code" : "link"} from the
-                  Teachers tab. It works once for this email and expires after
-                  seven days.
-                  {preview &&
-                    " To test acceptance, use instructor@example.edu and switch to Invited teacher."}
+                  {preview
+                    ? "No email is sent in preview. Use instructor@example.edu and switch to Invited teacher."
+                    : "We’ll email a link to create an account or sign in. It works once for this address and expires in seven days."}
                 </p>
               </>
             )}
@@ -1154,7 +1220,7 @@ export default function WorkspaceHub({
                       institute: "Request verification",
                       personal: "Create workspace",
                       notice: "Post announcement",
-                      invite: "Create invitation",
+                      invite: preview ? "Create invitation" : "Send invitation",
                       transfer: "Reassign class",
                     }[panel]}{" "}
               <FiArrowRight />
@@ -1314,6 +1380,7 @@ function ClassManager({
           <div>
             <small>Who can join?</small>
             <p>{rosterOnly ? "Only invited students" : "Anyone with the class code"}</p>
+            {rosterOnly && <p>Add student emails first. Students sign in with the same email and use your class code.</p>}
           </div>
           <button onClick={() => confirm(
             rosterOnly ? "Let anyone with the code join?" : "Allow only invited students?",
@@ -1507,9 +1574,12 @@ function Roster({ upload, busy, existing }) {
       }}
     >
       <p>
-        Upload a CSV with an Email column or paste one address per line.
-        Adding students approves them for graded exams. Share the code or link
-        separately. Adding a removed student restores their access.
+        Enter one email per line or upload a CSV with an Email column. This approves
+        students for graded exams and restores access for removed students.
+      </p>
+      <p>
+        After saving, share the class link or code yourself. Students must verify
+        the email you add here. No student emails are sent automatically.
       </p>
       <input
         aria-label="Import CSV"

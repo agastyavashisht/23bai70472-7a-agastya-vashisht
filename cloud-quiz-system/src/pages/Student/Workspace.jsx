@@ -4,6 +4,7 @@ import { createElement, useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import {
+  FiUsers,
   FiLayers,
   FiFileText,
   FiLogOut,
@@ -18,7 +19,7 @@ import {
 } from "react-icons/fi";
 import { AuthContext } from "../../context/AuthContext";
 import { ToastContext } from "../../context/ToastContext";
-import { auth } from "../../firebase/firebase";
+import { auth, db } from "../../firebase/firebase";
 import "../../styles/student.css";
 
 import {
@@ -91,6 +92,14 @@ export default function Workspace({
               <a href="/workspaces">
                 <FiLayers />
                 Workspaces
+              </a>
+            </div>
+          )}
+          {import.meta.env.MODE !== "demo" && ["Admin", "Teacher"].includes(role) && (
+            <div>
+              <a href={"/workspaces?students=" + (profile?.className && db.id ? encodeURIComponent(db.id) : "choose")}>
+                <FiUsers />
+                Add students
               </a>
             </div>
           )}

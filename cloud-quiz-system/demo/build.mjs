@@ -15,15 +15,6 @@ export function sampleServices() {
       )
         return normalizePath(path.resolve("demo/store.jsx"));
     },
-    transform(code, id) {
-      if (id.endsWith("/Accounts.jsx"))
-        return code
-          .replace("Verification email sent.", "Practice account added. No email was sent.")
-          .replace(
-            "Teachers must verify their email. Share the temporary password privately.",
-            "Only fictional records are created. Use a sample password.",
-          );
-    },
     generateBundle(_, output) {
       for (const chunk of Object.values(output))
         if (

@@ -33,7 +33,7 @@ import "../../styles/admin.css";
 const menu = {
   home: ["Overview", FiGrid],
   users: ["Users", FiUsers],
-  create: ["Add teacher", FiUserPlus],
+  create: ["Invite teacher", FiUserPlus],
   quizzes: ["Quizzes", FiFileText],
   flagged: ["Flagged attempts", FiFlag],
   analytics: ["Analytics", FiBarChart2],
@@ -300,7 +300,7 @@ function Overview({
             </Link>
             <Link className="outline" to="/admin?tab=create">
               <FiUserPlus />
-              Add teacher
+              Invite teacher
             </Link>
           </div>
         </div>

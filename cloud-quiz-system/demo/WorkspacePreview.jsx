@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { run, user, identities, openSample, returnToHub } from "./previewData";
 import WorkspaceHub from "../src/pages/Workspaces/WorkspaceHub";
 // Sample IDs restart on reload. Keep the last class within this preview only.
@@ -10,6 +10,7 @@ const previewStorage = {
 };
 export default function WorkspacePreview({ who, select, leave }) {
   const navigate = useNavigate();
+  const studentClass = useLocation().state?.students || "";
   useLayoutEffect(returnToHub, []);
   const request = useCallback((payload) => run(user(who), payload), [who]);
   function open(room, path) {
@@ -49,6 +50,7 @@ export default function WorkspacePreview({ who, select, leave }) {
       </div>
       <WorkspaceHub
         key={who}
+        studentClass={studentClass}
         accountId={"demo:" + who}
         recentStorage={previewStorage}
         preview

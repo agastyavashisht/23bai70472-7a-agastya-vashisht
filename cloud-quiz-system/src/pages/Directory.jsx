@@ -23,6 +23,7 @@ export default function Directory() {
     );
   return (
     <WorkspaceHub
+      studentClass={new URLSearchParams(location.search).get("students") || ""}
       key={currentUser.uid}
       accountId={currentUser.uid}
       request={workspaceRequest}

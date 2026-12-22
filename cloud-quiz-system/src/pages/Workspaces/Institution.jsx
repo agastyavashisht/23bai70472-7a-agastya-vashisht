@@ -87,7 +87,7 @@ function EnrollmentCount({ room, manage }) {
   );
 }
 
-export function CollegeClasses({ space, manage, open }) {
+export function CollegeClasses({ space, manage, open, addStudents }) {
   const rooms = space.rooms;
   const students = new Set(
     rooms.flatMap((c) =>
@@ -142,6 +142,7 @@ export function CollegeClasses({ space, manage, open }) {
                     <td data-name="Quizzes">{c.quizzes}</td>
                     <td>
                       <div className="actions">
+                        <button onClick={() => addStudents(c.id)}>Add students</button>
                         <button onClick={() => manage(c.id)}>Manage</button>
                         {c.role && (
                           <button

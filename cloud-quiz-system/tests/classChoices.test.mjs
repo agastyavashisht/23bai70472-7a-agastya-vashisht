@@ -109,3 +109,30 @@ test("a private selection limits new starts while preserving active sessions and
   await send("teacher", "roster", { cid, emails: [account("two").email] });
   assert.ok((await start("two")).id);
 });
+
+test("institute owner and assigned teacher can admit students without exposing the class to other staff", async () => {
+  const { create, send, db } = await setup();
+  const { cid, code } = await create("invited");
+  const invite = await send("owner", "invite", { email: account("other").email });
+  await send("other", "join", { code: invite.code });
+  const request = { cid, emails: [account("student").email] };
+  await assert.rejects(send("other", "roster", request), denied);
+  assert.equal((await send("other", "home")).spaces[0].rooms.length, 0);
+  await assert.rejects(send("student", "join", { code }), denied);
+  await send("owner", "roster", request);
+  await send("student", "join", { code });
+  await assert.rejects(send("student", "roster", { cid, emails: [account("next").email] }), denied);
+  const studentRoom = (await send("student", "home")).spaces[0].rooms[0];
+  assert.equal(studentRoom.eligible, true);
+  assert.equal(studentRoom.roster, undefined);
+  assert.equal(studentRoom.people, undefined);
+  await send("teacher", "roster", { cid, emails: [account("next").email] });
+  for (const uid of ["teacher", "owner"]) {
+    const room = (await send(uid, "home")).spaces[0].rooms[0];
+    assert.equal(room.roster.length, 2);
+    assert.equal(room.people.some((p) => p.email === account("student").email), true);
+  }
+  await send("next", "join", { code });
+  assert.equal(db.records.get("classrooms/" + cid + "/users/next").eligible, true);
+  await assert.rejects(send("unlisted", "preview", { code }), denied);
+});

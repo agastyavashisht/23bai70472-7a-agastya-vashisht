@@ -1,16 +1,8 @@
-import { useState, useContext } from "react";
+import { useState, useContext, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { FiUserPlus, FiCheck, FiChevronDown, FiTrash2 } from "react-icons/fi";
-import { getApp, initializeApp, deleteApp } from "firebase/app";
-import {
-  initializeAuth,
-  sendEmailVerification,
-  inMemoryPersistence,
-  createUserWithEmailAndPassword,
-  deleteUser,
-} from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
-import { db } from "../../firebase/firebase";
+import { workspaceRequest } from "../../services/api";
+import { invitationMessage } from "../../utils/teacherInvitation";
 import { AuthContext } from "../../context/AuthContext";
 import { Field, Filter, Identity, Search } from "./Elements";
 import { matches, stamp, plural } from "./metrics";
@@ -80,7 +72,7 @@ export function Directory({ users, params, busy, ask }) {
         </div>
         <Link className="solid" to="/admin?tab=create">
           <FiUserPlus />
-          Add teacher
+          Invite teacher
         </Link>
       </div>
       <section className="paper directory">
@@ -207,104 +199,90 @@ export function Directory({ users, params, busy, ask }) {
   );
 }
 
-// Isolate the new teacher's sign-in so profile writes still use the admin session.
-async function provision(name, email, password) {
-  const app = initializeApp(getApp().options, "teacher-" + crypto.randomUUID());
-  try {
-    const secondary = initializeAuth(app, { persistence: inMemoryPersistence });
-    const { user } = await createUserWithEmailAndPassword(secondary, email, password);
-    try {
-      await setDoc(doc(db, "users", user.uid), {
-        name,
-        email,
-        role: "teacher",
-        approved: true,
-        createdAt: Date.now(),
-      });
-    } catch (e) {
-      try {
-        await deleteUser(user);
-      } catch {
-        throw Error(
-          "Teacher sign-in created, but profile setup failed. Check Firebase Authentication before retrying.",
-        );
-      }
-      throw e;
-    }
-    try {
-      await sendEmailVerification(user);
-    } catch {
-      return false;
-    }
-    return true;
-  } finally {
-    await deleteApp(app);
-  }
-}
 export function TeacherForm({ teachers, ask, busy }) {
+  const [email, setEmail] = useState("");
   const [notice, setNotice] = useState("");
-  const [name, setName] = useState(""),
-    [email, setEmail] = useState(""),
-    [password, setPassword] = useState("");
-  function submit(e) {
-    e.preventDefault();
+  const [pending, setPending] = useState([]);
+  const [rev, refresh] = useState(0);
+  const preview = import.meta.env.MODE === "demo";
+  useEffect(() => {
+    let live = true;
+    workspaceRequest({ action: "teacherInvites" })
+      .then(({ invitations }) => { if (live) setPending(invitations); })
+      .catch(() => { if (live) setPending(null); });
+    return () => { live = false; };
+  }, [rev]);
+  function send(address) {
     ask({
-      title: "Create teacher account?",
-      detail:
-        email.trim() +
-        " will receive an approved teacher profile. They must verify their email before signing in.",
-      label: "Create account",
-      message: "Teacher account created.",
+      title: "Invite a teacher?",
+      detail: address + " can accept access to the EdCue teacher dashboard. This replaces your previous invitation to this address.",
+      label: preview ? "Create sample" : "Send invitation",
+      message: "Invitation saved.",
+      reload: false,
       action: async () => {
-        const sent = await provision(name.trim(), email.trim(), password);
-        setNotice(
-          sent
-            ? "Verification email sent."
-            : "Account created. Ask the teacher to request another verification email from sign-in.",
-        );
-        setName("");
+        const result = await workspaceRequest({ action: "inviteTeacher", email: address });
+        setNotice(invitationMessage(result));
         setEmail("");
-        setPassword("");
+        refresh((v) => v + 1);
+      },
+    });
+  }
+  function cancel(item) {
+    ask({
+      title: "Cancel invitation?",
+      detail: "The link for " + item.email + " will stop working.",
+      label: "Cancel invitation",
+      message: "Invitation cancelled.",
+      reload: false,
+      action: async () => {
+        await workspaceRequest({ action: "cancelTeacherInvite", code: item.id });
+        setNotice("");
+        refresh((v) => v + 1);
       },
     });
   }
   return (
     <div className="columns">
-      <form className="paper stack" onSubmit={submit}>
-        <h2>Teacher details</h2>
-        <p>Teachers must verify their email. Share the temporary password privately.</p>
+      <section className="paper stack">
+        <form className="stack" onSubmit={(event) => {
+          event.preventDefault();
+          send(email.trim());
+        }}>
+          <h2>Invite a teacher</h2>
+          <p>For a specific institute, ask its owner to invite the teacher from the institute’s Teachers tab.</p>
+          <p>{preview ? "Preview only. No email will be sent." :
+            "We’ll email a one-time link to create an account or sign in. It expires in seven days."}</p>
+          <Field label="Teacher email" required type="email" value={email} change={setEmail} />
+          <button className="solid" disabled={busy}>
+            <FiUserPlus /> {preview ? "Create sample invitation" : "Send invitation"}
+          </button>
+        </form>
         {notice && <p role="status">{notice}</p>}
-        <Field
-          label="Full name (optional)"
-          autoComplete="off"
-          placeholder="Teacher name"
-          value={name}
-          change={setName}
-        />
-        <Field
-          label="Email address"
-          required
-          type="email"
-          autoComplete="off"
-          placeholder="teacher@school.edu"
-          value={email}
-          change={setEmail}
-        />
-        <Field
-          label="Temporary password"
-          autoComplete="new-password"
-          placeholder="At least 6 characters"
-          required
-          type="password"
-          minLength={6}
-          value={password}
-          change={setPassword}
-        />
-        <button className="solid" disabled={busy}>
-          <FiUserPlus />
-          Create teacher
-        </button>
-      </form>
+        <h2>Your pending invitations</h2>
+        {pending === null && <p role="alert">Couldn’t load invitations.
+          <button onClick={() => refresh((v) => v + 1)}>Retry</button></p>}
+        {pending?.length === 0 && <p>No pending invitations.</p>}
+        {pending?.map((item) => (
+          <div className="stack" key={item.id}>
+            <strong>{item.email}</strong>
+            <p>Expires {new Date(item.expires).toLocaleDateString()}</p>
+            {!preview && <input aria-label={"Invitation link for " + item.email} readOnly
+              value={location.origin + "/invite#" + item.id} onFocus={(event) => event.target.select()} />}
+            <div className="row">
+              {!preview && <button disabled={busy} onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(location.origin + "/invite#" + item.id);
+                  setNotice("Link copied.");
+                } catch {
+                  setNotice("Select the link and copy it manually.");
+                }
+              }}>Copy link</button>}
+              {!preview && <button disabled={busy} onClick={() => send(item.email)}>Resend</button>}
+              <button disabled={busy} onClick={() => cancel(item)}>Cancel</button>
+            </div>
+          </div>
+        ))}
+      </section>
       <section className="paper">
         <div className="spread">
           <h2>Teachers · {teachers.length}</h2>

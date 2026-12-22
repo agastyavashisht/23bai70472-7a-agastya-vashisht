@@ -117,6 +117,9 @@ function Dashboard({ account, select, leave }) {
             ? "Teaching as institute owner"
             : key}
         </span>
+        {["teacher", "admin"].includes(key) && (
+          <Link to="/workspaces" state={{ students: room?.id || "choose" }} onClick={returnToHub}>Add students</Link>
+        )}
         <Link to="/workspaces" onClick={returnToHub}>
           {account === "owner" && room ? "Back to institution" : "Workspaces"}
         </Link>
