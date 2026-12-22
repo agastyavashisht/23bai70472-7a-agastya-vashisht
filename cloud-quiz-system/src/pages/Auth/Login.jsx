@@ -20,7 +20,10 @@ import {
   updateAdminShortcut,
 } from "./adminShortcut";
 
+import { teacherCode } from "../../utils/teacherInvitation";
+
 export default function Login() {
+  const invite = teacherCode(useLocation().hash.slice(1));
   const [loginId, setLoginId] = useState("");
   const saved = useSyncExternalStore(observeAdminShortcut, readAdminShortcut);
   const shortcut = loginId.trim().toLowerCase() === "admin";
@@ -33,6 +36,7 @@ export default function Login() {
   const navigate = useNavigate();
   const destination = useLocation().state?.from;
   function enter() {
+    if (invite) return window.location.replace("/invite#" + invite);
     if (
       destination &&
       /^\/(teacher|student|quiz|result|subject|admin)([/?]|$)/.test(destination)
@@ -122,7 +126,7 @@ export default function Login() {
   return (
     <AuthLayout
       title="Sign in to EdCue"
-      subtitle="Access your classes, exams and results."
+      subtitle={invite ? "Sign in with the email that received your teacher invitation." : "Access your classes, exams and results."}
       onTry={tryNow}
     >
       {statusModal && (
@@ -234,7 +238,7 @@ export default function Login() {
       </button>
       <p className="cq-note">
         New to EdCue?{" "}
-        <button onClick={() => navigate("/signup")}>Create account</button>
+        <button onClick={() => navigate(invite ? "/signup#" + invite : "/signup")}>Create account</button>
       </p>
     </AuthLayout>
   );

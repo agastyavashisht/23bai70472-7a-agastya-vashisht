@@ -2,15 +2,10 @@ import { useContext } from "react";
 import { Navigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { auth } from "../firebase/firebase";
-import { apiFetch } from "../services/api";
+import { workspaceRequest } from "../services/api";
 import WorkspaceHub from "./Workspaces/WorkspaceHub";
 
-function request(payload) {
-  return apiFetch("/api/workspaces", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
+
 export default function Directory() {
   const { currentUser, loading, approved, role } = useContext(AuthContext);
   const code = window.location.hash.slice(1);
@@ -30,7 +25,7 @@ export default function Directory() {
     <WorkspaceHub
       key={currentUser.uid}
       accountId={currentUser.uid}
-      request={request}
+      request={workspaceRequest}
       email={currentUser.email}
       legacy={approved ? role : null}
       invitation={code || sessionStorage.getItem("cq:join") || ""}

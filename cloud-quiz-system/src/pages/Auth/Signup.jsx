@@ -11,10 +11,13 @@ import {
 } from "firebase/auth";
 
 import { auth, googleProvider } from "../../firebase/firebase";
-import { useNavigate } from "react-router-dom";
+import { teacherCode } from "../../utils/teacherInvitation";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
 import { isRetiredAccount } from "./retiredAccounts";
 export default function Signup() {
+  const invite = teacherCode(useLocation().hash.slice(1));
+  const loginTo = invite ? "/#" + invite : "/";
   const [step, setStep] = useState(1);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -39,7 +42,7 @@ export default function Signup() {
     setGoogleBusy(true);
     try {
       await signInWithPopup(auth, googleProvider);
-      window.location.replace("/workspaces");
+      window.location.replace(invite ? "/invite#" + invite : "/workspaces");
     } catch (err) {
       if (err.code !== "auth/popup-closed-by-user") error(err.message, 4000);
       setGoogleBusy(false);
@@ -115,16 +118,27 @@ export default function Signup() {
 
   if (step === 2)
     return (
-      <AuthLayout signup verified title="Check your email" subtitle={email}>
-        <p>Verify your email, then sign in to choose how to get started.</p>
+      <AuthLayout signup verified loginTo={loginTo} title="Check your email" subtitle={email}>
+        <p>{invite ? "Open the verification email, then return here to accept your teacher invitation." : "Verify your email, then sign in to choose how to get started."}</p>
         <button
           className="cq-primary"
           onClick={async () => {
+            if (invite) {
+              try {
+                await createdUser.reload();
+                if (!createdUser.emailVerified) return warning("Verify your email first.");
+                await createdUser.getIdToken(true);
+                window.location.replace("/invite#" + invite);
+              } catch {
+                navigate(loginTo);
+              }
+              return;
+            }
             await signOut(auth);
             navigate("/");
           }}
         >
-          Go to sign in <FiArrowRight />
+          {invite ? "I’ve verified my email" : "Go to sign in"} <FiArrowRight />
         </button>
         <button
           className="cq-outline"
@@ -140,8 +154,9 @@ export default function Signup() {
   return (
     <AuthLayout
       signup
-      title="Create your account"
-      subtitle="One account for all your classes and institutions."
+      loginTo={loginTo}
+      title={invite ? "Join EdCue as a teacher" : "Create your account"}
+      subtitle={invite ? "Create your account using the email address that received the invitation." : "One account for all your classes and institutions."}
     >
       <form onSubmit={handleSignup}>
         <Field
@@ -204,7 +219,7 @@ export default function Signup() {
       </button>
       <p className="cq-note">
         Already registered?{" "}
-        <button onClick={() => navigate("/")}>Sign in</button>
+        <button onClick={() => navigate(loginTo)}>Sign in</button>
       </p>
     </AuthLayout>
   );

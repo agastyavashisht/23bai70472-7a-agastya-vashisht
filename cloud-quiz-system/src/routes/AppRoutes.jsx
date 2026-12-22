@@ -4,6 +4,7 @@ import { lazy, Suspense } from "react";
 // Lazy-loaded pages
 const Directory = lazy(() => import("../pages/Directory"));
 const Login = lazy(() => import("../pages/Auth/Login"));
+const TeacherInvite = lazy(() => import("../pages/Auth/TeacherInvite"));
 const Signup = lazy(() => import("../pages/Auth/Signup"));
 const AdminDashboard = lazy(() => import("../pages/Admin/AdminDashboard"));
 const TeacherDashboard = lazy(
@@ -55,6 +56,7 @@ export default function AppRoutes() {
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Login />} />
+        <Route path="/invite" element={<TeacherInvite />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/workspaces" element={<Directory />} />
         {/* Admin */}

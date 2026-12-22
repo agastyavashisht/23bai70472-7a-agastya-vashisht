@@ -157,7 +157,7 @@ export function Mascot({cover,joy,paused,light,shyAt=null}) {
   return <canvas ref={canvas} width="660" height="474" aria-label="EdCue cloud mascot"/>;
 }
 
-export default function AuthLayout({children,title,subtitle,signup,verified,busy,onTry}){
+export default function AuthLayout({children,title,subtitle,signup,verified,busy,onTry,loginTo="/"}){
   const [light,setLight]=useState(()=>localStorage.getItem("cloudQuizAuthTheme")!=="dark");
   const [paused,setPaused]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [field,setField]=useState("");
@@ -211,7 +211,7 @@ export default function AuthLayout({children,title,subtitle,signup,verified,busy
       <Link to="/" className="cq-logo"><EdCue withName/></Link>
       <button type="button" aria-label={paused?"Play motion":"Pause motion"} title={paused?"Play motion":"Pause motion"} onClick={()=>setPaused(!paused)}>{paused?<FiPlay/>:<FiPause/>}</button>
       <button type="button" className="cq-toggle" onClick={changeTheme} aria-label={light?"Dark mode":"Light mode"}>{light?<FiMoon/>:<FiSun/>}<span>{light?"Dark mode":"Light mode"}</span></button>
-      <>{signup ? <Link className="cq-action" to="/">Sign in<FiArrowUpRight/></Link> : <button type="button" className="cq-try" onClick={onTry} disabled={busy} title="Explore a sample college without an account">Try now <FiArrowUpRight aria-hidden="true"/></button>}</>
+      <>{signup ? <Link className="cq-action" to={loginTo}>Sign in<FiArrowUpRight/></Link> : <button type="button" className="cq-try" onClick={onTry} disabled={busy} title="Explore a sample college without an account">Try now <FiArrowUpRight aria-hidden="true"/></button>}</>
     </header>
     <main>
       <section className="cq-intro">
