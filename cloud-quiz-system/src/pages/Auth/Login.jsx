@@ -20,10 +20,10 @@ import {
   updateAdminShortcut,
 } from "./adminShortcut";
 
-import { teacherCode } from "../../utils/teacherInvitation";
+import { invitationCode } from "../../utils/teacherInvitation";
 
 export default function Login() {
-  const invite = teacherCode(useLocation().hash.slice(1));
+  const invite = invitationCode(useLocation().hash.slice(1));
   const [loginId, setLoginId] = useState("");
   const saved = useSyncExternalStore(observeAdminShortcut, readAdminShortcut);
   const shortcut = loginId.trim().toLowerCase() === "admin";

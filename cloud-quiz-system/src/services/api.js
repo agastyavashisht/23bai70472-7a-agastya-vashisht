@@ -1,5 +1,5 @@
 import { sendSignInLinkToEmail } from "firebase/auth";
-import { completeDelivery } from "../utils/teacherInvitation";
+import { completeDelivery, completeStudentDelivery } from "../utils/teacherInvitation";
 import { auth, classId } from "../firebase/firebase";
 const base = (
   import.meta.env.VITE_BACKEND_URL || (import.meta.env.DEV ? "http://localhost:5000" : "")
@@ -51,7 +51,9 @@ export async function workspaceRequest(payload) {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  const send = (email, options) => sendSignInLinkToEmail(auth, email, options);
+  if (result.mail)
+    result.mail = await completeStudentDelivery(result.mail, window.location.origin, send);
   if (payload.action !== "invite" && payload.action !== "inviteTeacher") return result;
-  return completeDelivery(result, window.location.origin, (email, options) =>
-    sendSignInLinkToEmail(auth, email, options));
+  return completeDelivery(result, window.location.origin, send);
 }

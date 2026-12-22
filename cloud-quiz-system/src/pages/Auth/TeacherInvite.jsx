@@ -7,23 +7,25 @@ import {
 import { auth } from "../../firebase/firebase";
 import { AuthContext } from "../../context/AuthContext";
 import { workspaceRequest } from "../../services/api";
-import { teacherCode } from "../../utils/teacherInvitation";
+import { teacherCode, invitationCode } from "../../utils/teacherInvitation";
 import AuthLayout, { Field } from "../../components/CloudGuide";
 
 export default function TeacherInvite() {
   const { search, hash } = useLocation();
-  const code = teacherCode(hash.slice(1) || new URLSearchParams(search).get("invite"));
+  const code = invitationCode(hash.slice(1) || new URLSearchParams(search).get("invite"));
   const { currentUser, loading } = useContext(AuthContext);
-  if (!code) return <Navigate to="/" replace />;
   if (isSignInWithEmailLink(auth, window.location.href))
     return <EmailLink key={code} code={code} current={currentUser} />;
-  if (loading) return <p role="status">Opening teacher invitation…</p>;
+  if (!code) return <Navigate to="/" replace />;
+  if (loading) return <p role="status">Opening invitation…</p>;
   if (!currentUser) return <Navigate to={"/signup#" + code} replace />;
   return <Review key={code + currentUser.uid} user={currentUser} code={code} />;
 }
 
+const inviteTitle = (code) => teacherCode(code) ? "Teacher invitation" : "Class invitation";
+
 function EmailLink({ code, current }) {
-  const [newTeacher, setNewTeacher] = useState(null);
+  const [newAccount, setNewAccount] = useState(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, fail] = useState("");
@@ -33,8 +35,12 @@ function EmailLink({ code, current }) {
     setBusy(true);
     try {
       const credential = await signInWithEmailLink(auth, email.trim(), window.location.href);
+      if (!code) {
+        window.location.replace("/workspaces");
+        return;
+      }
       if (getAdditionalUserInfo(credential)?.isNewUser) {
-        setNewTeacher(credential.user);
+        setNewAccount(credential.user);
         return;
       }
       window.location.replace("/invite#" + code);
@@ -43,16 +49,16 @@ function EmailLink({ code, current }) {
       setBusy(false);
     }
   }
-  if (newTeacher) return <Review user={newTeacher} code={code} welcome />;
+  if (newAccount) return <Review user={newAccount} code={code} welcome />;
   return (
-    <AuthLayout signup loginTo={"/#" + code} title="Teacher invitation"
+    <AuthLayout signup loginTo={"/#" + code} title={code ? inviteTitle(code) : "Sign in to EdCue"}
       subtitle="Confirm the email that received this link to sign in or create your account.">
       <form onSubmit={verify}>
         <Field label="Invited email" type="email" autoComplete="email" value={email} onChange={setEmail} />
         {problem && <p role="alert">{problem}</p>}
         <button className="cq-primary" disabled={busy}>{busy ? "Checking…" : "Continue"}</button>
       </form>
-      {current && <a href={"/invite#" + code}>Continue as {current.email}</a>}
+      {current && <a href={code ? "/invite#" + code : "/workspaces"}>Continue as {current.email}</a>}
       <a href={"/signup#" + code}>Create an account with a password</a>
     </AuthLayout>
   );
@@ -84,20 +90,22 @@ function Review({ user, code, welcome = false }) {
         await user.getIdToken(true);
       }
       const result = await workspaceRequest({ action: "join", code });
-      window.location.replace(result.platformTeacher ? "/teacher" : "/workspaces");
+      const target = result.platformTeacher ? "/teacher"
+        : result.cid ? "/c/" + result.cid + "/student" : "/workspaces";
+      window.location.replace(target);
     } catch (err) {
       fail(err.message);
       setBusy(false);
     }
   }
   return (
-    <AuthLayout signup loginTo={"/#" + code} title="Teacher invitation"
+    <AuthLayout signup loginTo={"/#" + code} title={inviteTitle(code)}
       subtitle={"Signed in as " + user.email}>
       {problem && <p role="alert">{problem}</p>}
       {!invite && !problem && <p role="status">Checking invitation…</p>}
       {invite && (
         <form onSubmit={accept}>
-          <p>Join <strong>{invite.workspace}</strong> as a teacher?</p>
+          <p>Join <strong>{invite.room || invite.workspace}</strong>{invite.room && " at " + invite.workspace} as a {invite.role}?</p>
           {welcome && <>
             <Field label="Full name" autoComplete="name" value={name} onChange={setName} />
             <Field label="Choose a password" type="password" autoComplete="new-password"

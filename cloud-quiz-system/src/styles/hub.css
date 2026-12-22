@@ -548,3 +548,14 @@
 .hub .classPicker svg {
   flex-shrink: 0;
 }
+
+.hub .notifyStudents {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.hub .notifyStudents input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--green);
+}

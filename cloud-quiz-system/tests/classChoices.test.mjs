@@ -136,3 +136,28 @@ test("institute owner and assigned teacher can admit students without exposing t
   assert.equal(db.records.get("classrooms/" + cid + "/users/next").eligible, true);
   await assert.rejects(send("unlisted", "preview", { code }), denied);
 });
+
+test("student email requests require an active code and the right class, and exclude joined users", async () => {
+  const { send, create } = await setup();
+  const { cid, code } = await create("invited");
+  const emails = [account("first").email, account("next").email];
+  const invite = { cid, emails, notify: true };
+  const reminder = { cid, emails: [emails[1]] };
+  await assert.rejects(send("owner", "studentReminder", reminder), { status: 409 });
+  await assert.rejects(send("teacher", "roster", { ...invite, emails: ["a,b@example.edu"] }), { status: 400 });
+  const saved = await send("owner", "roster", { ...invite, emails: [...emails, emails[0]] });
+  assert.deepEqual(saved.studentInvite.recipients, emails);
+  assert.equal(saved.studentInvite.code, code);
+  await send("first", "join", { code });
+  await assert.rejects(send("first", "studentReminder", reminder), denied);
+  await assert.rejects(send("teacher", "studentReminder", { cid, emails }), { status: 400 });
+  await assert.rejects(send("owner", "studentReminder", { cid, emails: [emails[0]] }), { status: 409 });
+  assert.deepEqual((await send("teacher", "roster", invite)).studentInvite.recipients, [emails[1]]);
+  await send("owner", "rotate", { cid });
+  const rotated = await send("teacher", "studentReminder", reminder);
+  assert.notEqual(rotated.studentInvite.code, code);
+  await assert.rejects(send("next", "preview", { code }), { status: 404 });
+  await send("teacher", "close", { cid });
+  await assert.rejects(send("teacher", "studentReminder", reminder), { status: 409 });
+  assert.equal((await send("owner", "roster", { cid, emails })).studentInvite, undefined);
+});

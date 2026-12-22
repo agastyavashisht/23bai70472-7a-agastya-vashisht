@@ -1,5 +1,5 @@
 import process from "node:process";
-import { deliverInvitation } from "../invitationMail.js";
+import { deliverInvitation, deliverStudents } from "../invitationMail.js";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { db } from "../firebase-admin.js";
@@ -23,6 +23,14 @@ router.post(
     skip: (req) => !["invite", "inviteTeacher"].includes(req.body?.action),
     message: { error: "Please wait a minute before inviting more teachers." },
   }),
+  rateLimit({
+    windowMs: 60000,
+    max: 6,
+    keyGenerator: (req) => req.user.uid,
+    skip: (req) => req.body?.action !== "studentReminder" &&
+      !(req.body?.action === "roster" && req.body.notify === true),
+    message: { error: "Wait a minute before sending another student invitation." },
+  }),
   async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {
@@ -30,6 +38,10 @@ router.post(
       // Transactions can retry. Send only after commit.
       if (["invite", "inviteTeacher"].includes(req.body.action))
         result.delivery = await deliverInvitation(result, process.env);
+      if (result.studentInvite) {
+        result.mail = await deliverStudents(result.studentInvite, process.env);
+        delete result.studentInvite;
+      }
       res.json(result);
     } catch (err) {
       if (!err.status) console.error("Workspace request failed", err.code);

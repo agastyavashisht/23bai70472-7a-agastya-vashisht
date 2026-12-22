@@ -3,7 +3,7 @@ import {
   ClassFilters,
   Activity,
 } from "./Institution";
-import { createElement, useEffect, useState, useRef } from "react";
+import { createElement, useCallback, useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   FiPlus,
@@ -32,7 +32,7 @@ import { landingTab, teachingRooms } from "./tasks";
 import { QuizStart, ReviewQueue, HomeSpaces } from "./QuickTasks";
 import ExamOverview from "./ExamOverview";
 import EdCue from "../../components/EdCue";
-import { invitationMessage, teacherCode } from "../../utils/teacherInvitation";
+import { invitationMessage, studentMessage, teacherCode } from "../../utils/teacherInvitation";
 
 const totalLabel = (n, noun, plural = noun + "s") =>
   n + " " + (n === 1 ? noun : plural);
@@ -135,14 +135,15 @@ export default function WorkspaceHub({
   const [typedName, typeName] = useState("");
   const trash = data?.trash || [];
   const inTrash = selected === "trash";
-  function select(id, roomId = "", nextTab = "") {
+  const select = useCallback((id, roomId = "", nextTab = "") => {
     pick(id);
-    manageRoom(roomId);
+    setInitialAccess("");
+    choose(roomId);
     view(roomId ? "classes" : nextTab);
     show("");
     fail("");
     say("");
-  }
+  }, []);
   function addStudents(id, wid = space.id) {
     select(wid, id);
     show("roster");
@@ -200,7 +201,7 @@ export default function WorkspaceHub({
     return () => {
       mounted = false;
     };
-  }, [request, invitation, preview, accountId, recentStorage, studentClass]);
+  }, [request, invitation, preview, accountId, recentStorage, studentClass, select]);
   useEffect(() => {
     if (panel) dialog.current?.showModal();
     else dialog.current?.close();
@@ -249,7 +250,9 @@ export default function WorkspaceHub({
           ?.rooms.some((r) => r.id === room.id)
       )
         select(space.id);
-      say(action === "invite" && !preview ? invitationMessage(out) : message);
+      if (!preview && (action === "studentReminder" || (action === "roster" && extra.notify)))
+        say(studentMessage(out.mail));
+      else say(action === "invite" && !preview ? invitationMessage(out) : message);
     } catch (e) {
       fail(e.message);
     } finally {
@@ -860,7 +863,7 @@ export default function WorkspaceHub({
                           key={room.id}
                           initialAccess={initialAccess}
                           rosterOnly={room.rosterOnly ?? space.rosterOnly}
-                          {...{ room, act, show, ownerTools, confirm }}
+                          {...{ room, act, show, ownerTools, confirm, busy }}
                         />
                       )}
                     </>
@@ -1048,7 +1051,8 @@ export default function WorkspaceHub({
           <Roster
             existing={room.roster}
             busy={busy}
-            upload={(emails) => act("roster", { emails },
+            canEmail={!!room.code && !preview}
+            upload={(emails, notify) => act("roster", { emails, notify },
               "Student list updated. " + (room.code
                 ? "Share the class code or link with your students."
                 : "Generate a class code and share it with your students."),
@@ -1337,6 +1341,7 @@ export function Trash({ items, confirm, select, busy }) {
 
 function ClassManager({
   room,
+  busy,
   act,
   show,
   ownerTools,
@@ -1394,7 +1399,7 @@ function ClassManager({
           <div>
             <small>Who can join?</small>
             <p>{rosterOnly ? "Only invited students" : "Anyone with the class code"}</p>
-            {rosterOnly && <p>Add student emails first. Students sign in with the same email and use your class code.</p>}
+            {rosterOnly && <p>Add students by email. They must use that address to join with the link or code.</p>}
           </div>
           <button onClick={() => confirm(
             rosterOnly ? "Let anyone with the code join?" : "Allow only invited students?",
@@ -1528,6 +1533,12 @@ function ClassManager({
               {email}
               <p>Waiting to join</p>
             </span>
+            {room.code && import.meta.env.MODE !== "demo" && (
+              <button disabled={busy} onClick={() => confirm(
+                "Email the class link?", "Send the current class invitation to " + email + ".",
+                "studentReminder", { emails: [email] },
+              )}>Email link</button>
+            )}
             <button
               onClick={() =>
                 confirm(
@@ -1566,7 +1577,8 @@ function ClassManager({
   );
 }
 
-function Roster({ upload, busy, existing }) {
+function Roster({ upload, busy, existing, canEmail }) {
+  const [notify, setNotify] = useState(canEmail);
   const [text, set] = useState(""),
     [error, fail] = useState("");
   const parsed = inspectRoster(text);
@@ -1582,17 +1594,22 @@ function Roster({ upload, busy, existing }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (!blocked) upload(additions);
+        if (!blocked) upload(additions, !!canEmail && notify);
       }}
     >
       <p>
         Paste student emails separated by commas or line breaks, or upload a CSV with an Email column. This approves
         students for graded exams and restores access for removed students.
       </p>
-      <p>
-        After saving, share the class link or code yourself. Students must verify
-        the email you add here. No student emails are sent automatically.
-      </p>
+      {canEmail ? (
+        <label className="notifyStudents">
+          <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+          Email a class link to students who haven’t joined
+        </label>
+      ) : (
+        <p>{import.meta.env.MODE === "demo" ? "Preview only. Share the code to practise joining."
+          : "Enrollment is closed. Generate a new code before emailing class links."}</p>
+      )}
       <input
         aria-label="Import CSV"
         type="file"
@@ -1649,7 +1666,7 @@ function Roster({ upload, busy, existing }) {
       )}
       {error && <p role="alert">{error}</p>}
       <button className="mainAction" disabled={blocked}>
-        Add students
+        {canEmail && notify ? "Add and invite students" : "Add students"}
       </button>
       <p role={additions.length > 150 ? "alert" : undefined}>
         {additions.length > 150 ? "Split your list into batches of 150 or fewer." : "Up to 150 addresses per import."}

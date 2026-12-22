@@ -33,9 +33,9 @@ function emailOf(value) {
 }
 function invitationEmail(value) {
   const email = emailOf(value);
-  check(!/[<>,;:"\\\u0000-\u001f\u007f]/.test(email), "Enter a single teacher email address.", 400);
+  check(!/[<>,;:"\\\u0000-\u001f\u007f]/.test(email), "Enter a single email address.", 400);
   check(!["admin@quiz.com", "teacher@quiz.com", "student@quiz.com"].includes(email),
-    "Use a teacher’s real email address.", 400);
+    "Use a real email address.", 400);
   return email;
 }
 function code(size) {
@@ -646,7 +646,7 @@ export function workspaceService(db) {
           code: token,
           codeExpires: token ? now + 30 * 86400000 : 0,
         });
-      } else if (op === "roster") {
+      } else if (op === "roster" || op === "studentReminder") {
         check(
           Array.isArray(body.emails) &&
             body.emails.length > 0 &&
@@ -654,7 +654,18 @@ export function workspaceService(db) {
           "Import 1–150 email addresses per batch.",
           400,
         );
-        const emails = new Set(body.emails.map(emailOf));
+        const reminder = op === "studentReminder";
+        const notify = reminder || body.notify === true;
+        const emails = new Set(body.emails.map(notify ? invitationEmail : emailOf));
+        if (notify) {
+          check(c.code && c.codeExpires > now && (c.generation ?? 0) === generation,
+            "Generate a new class code before sending invitations.", 409);
+        }
+        if (reminder) {
+          check(emails.size === 1, "Choose one waiting student.", 400);
+          check(await read(gradeAccess(room, [...emails][0])),
+            "Add this address to the student list first.", 409);
+        }
         check(
           !emails.has(user.email),
           "You cannot grant yourself exam access.",
@@ -669,9 +680,22 @@ export function workspaceService(db) {
         const students = data(await tx.get(people)).filter(
           (p) => p.role === "student" && emails.has(p.email),
         );
-        for (const email of emails) tx.set(gradeAccess(room, email), { email });
-        for (const p of students)
-          tx.update(people.doc(p.id), { eligible: true, approved: true });
+        const joined = new Set(students.map((p) => p.email));
+        if (reminder) {
+          check(!students.length, "This student already joined.", 409);
+        } else {
+          for (const email of emails) tx.set(gradeAccess(room, email), { email });
+          for (const p of students)
+            tx.update(people.doc(p.id), { eligible: true, approved: true });
+        }
+        if (notify) {
+          const recipients = [...emails].filter((email) => !joined.has(email));
+          log(tx, space, user, reminder ? "Requested student reminder" : "Updated student list", c.name);
+          return {
+            wid: space.id, cid: room.id,
+            studentInvite: { recipients, code: c.code, classroom: c.name, workspace: info.name },
+          };
+        }
       } else if (op === "remove" || op === "restrict") {
         const email = emailOf(body.email);
         const users = data(await tx.get(people)).filter(

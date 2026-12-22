@@ -42,7 +42,7 @@ app.use("/api/subjects", subjectRoutes);
 
 // Health check
 app.get("/health", (req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
+  res.json({ status: "ok", invitations: "teacher-student-v1", timestamp: new Date().toISOString() });
 });
 
 // 404 handler

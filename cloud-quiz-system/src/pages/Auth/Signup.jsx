@@ -11,12 +11,12 @@ import {
 } from "firebase/auth";
 
 import { auth, googleProvider } from "../../firebase/firebase";
-import { teacherCode } from "../../utils/teacherInvitation";
+import { invitationCode, teacherCode } from "../../utils/teacherInvitation";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ToastContext } from "../../context/ToastContext";
 import { isRetiredAccount } from "./retiredAccounts";
 export default function Signup() {
-  const invite = teacherCode(useLocation().hash.slice(1));
+  const invite = invitationCode(useLocation().hash.slice(1));
   const loginTo = invite ? "/#" + invite : "/";
   const [step, setStep] = useState(1);
   const [name, setName] = useState("");
@@ -119,7 +119,7 @@ export default function Signup() {
   if (step === 2)
     return (
       <AuthLayout signup verified loginTo={loginTo} title="Check your email" subtitle={email}>
-        <p>{invite ? "Open the verification email, then return here to accept your teacher invitation." : "Verify your email, then sign in to choose how to get started."}</p>
+        <p>{invite ? "Open the verification email, then return here to accept your invitation." : "Verify your email, then sign in to choose how to get started."}</p>
         <button
           className="cq-primary"
           onClick={async () => {
@@ -155,7 +155,7 @@ export default function Signup() {
     <AuthLayout
       signup
       loginTo={loginTo}
-      title={invite ? "Join EdCue as a teacher" : "Create your account"}
+      title={teacherCode(invite) ? "Join EdCue as a teacher" : invite ? "Join your class" : "Create your account"}
       subtitle={invite ? "Create your account using the email address that received the invitation." : "One account for all your classes and institutions."}
     >
       <form onSubmit={handleSignup}>

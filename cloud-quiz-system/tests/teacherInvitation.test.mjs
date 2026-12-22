@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { memory } from "./memory.mjs";
 import { workspaceService } from "../backend/workspaceService.js";
-import { deliverInvitation } from "../backend/invitationMail.js";
-import { completeDelivery, invitationMessage, teacherCode } from "../src/utils/teacherInvitation.js";
+import { deliverInvitation, deliverStudents } from "../backend/invitationMail.js";
+import { completeDelivery, invitationMessage, teacherCode, invitationCode, completeStudentDelivery, studentMessage } from "../src/utils/teacherInvitation.js";
 
 const admin = { uid: "admin", email: "admin@example.edu", platform: true };
 const teacher = { uid: "lead", email: "teacher@example.edu" };
@@ -84,4 +84,41 @@ test("Firebase continuation is bound to the invitation and failed mail stays sha
   assert.equal(failed.code, item.code);
   assert.match(invitationMessage(failed), /Copy the link/);
   assert.equal((await completeDelivery({ ...item, delivery: "sent" }, origin)).delivery, "sent");
+});
+
+const students = {
+  workspace: "Faculty & Staff", classroom: "Math <A>", code: "ABCDEFGH",
+  recipients: Array.from({ length: 150 }, (_, i) => "p" + i + "@example.edu"),
+};
+test("class mail keeps recipients private and reports partial batch failures", async () => {
+  const env = { RESEND_API_KEY: "sample", INVITE_FROM: "admin@example.edu", FRONTEND_URL: "https://school.example" };
+  const batches = [];
+  const mail = await deliverStudents(students, env, async (url, options) => {
+    const messages = JSON.parse(options.body);
+    batches.push(messages);
+    return { ok: batches.length === 1, json: async () => ({ data: messages.map(() => ({ id: "msg" })) }) };
+  });
+  assert.deepEqual(batches.map((items) => items.length), [100, 50]);
+  assert.deepEqual(batches.flat().map((m) => m.to), students.recipients.map((email) => [email]));
+  assert.match(batches[0][0].html, /Math &lt;A&gt;/);
+  assert.ok(batches[0][0].text.includes("https://school.example/invite#" + students.code));
+  assert.equal(mail.accepted, 100);
+  assert.deepEqual(mail.failed, students.recipients.slice(100));
+  assert.match(studentMessage(mail), /100 of 150/);
+  assert.equal((await deliverStudents(students, { ...env, INVITE_ORIGIN: "https://wrong.example" })).accepted, 0);
+});
+test("Firebase class links preserve the code and stop cleanly when email quota is exhausted", async () => {
+  const mail = await deliverStudents(students, {});
+  const calls = [];
+  const result = await completeStudentDelivery(mail, "https://school.example", async (email, settings) => {
+    calls.push({ email, settings });
+    if (calls.length === 2) throw Object.assign(Error("limited"), { code: "auth/quota-exceeded" });
+  });
+  assert.equal(invitationCode(students.code), students.code);
+  assert.equal(invitationCode("invalid"), "");
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].settings, { url: "https://school.example/invite?invite=" + students.code, handleCodeInApp: true });
+  assert.equal(result.accepted, 1);
+  assert.equal(result.failed.length, 149);
+  assert.match(studentMessage(result), /limit reached/);
 });

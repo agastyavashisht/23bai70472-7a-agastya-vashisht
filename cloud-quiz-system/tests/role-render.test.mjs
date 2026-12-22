@@ -101,7 +101,8 @@ test("render the owner directory and classroom screens with the correct user and
       space: { ...ownerSpace, rooms: [pendingRoom] },
     }),
   );
-  assert.match(enrollment, /invited/);
+  assert.match(enrollment, /waiting to join/);
+  assert.match(enrollment, /Add students/);
   assert.doesNotMatch(enrollment, /waiting@example.edu/);
   const queue = renderToString(
     h(
