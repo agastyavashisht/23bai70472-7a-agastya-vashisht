@@ -149,3 +149,9 @@ test("Roster inspection retains source line numbers and exports only matching ro
   ]);
   assert.equal(rosterView(room, "A@", "exam").visible.length, 1);
 });
+
+test("multi-column imports need a student email header", () => {
+  assert.equal(inspectRoster("a@example.edu,b@example.edu").needsHeader, true);
+  assert.equal(inspectRoster("a@example.edu\nb@example.edu").needsHeader, false);
+  assert.equal(inspectRoster("Email,Guardian\na@example.edu,b@example.edu").needsHeader, false);
+});

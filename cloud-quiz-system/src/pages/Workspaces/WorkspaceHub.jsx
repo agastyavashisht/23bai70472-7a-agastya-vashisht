@@ -236,6 +236,9 @@ export default function WorkspaceHub({
       if (action === "deleteWorkspace" || action === "deleteClass")
         select("trash");
       else if (action === "invite") select(space.id, "", "staff");
+      else if (action === "createClass" && extra.joining === "invited" &&
+        refreshed.spaces.find((s) => s.id === out.wid)?.rooms.some((c) => c.id === out.cid && c.roster))
+        addStudents(out.cid, out.wid);
       else if (out.wid) select(out.wid, out.cid);
       else if (space && !refreshed.spaces.some((s) => s.id === space.id))
         select("");
@@ -523,6 +526,10 @@ export default function WorkspaceHub({
             <>
               <small>Platform admin</small>
               <h1>Workspace overview</h1>
+              <div className="actions">
+                <Link to="/admin?tab=create"><FiPlus /> Invite teacher</Link>
+                <button onClick={() => show("chooseClass")}><FiUsers /> Add students</button>
+              </div>
               <p>
                 Verify each representative independently before activating their
                 workspace. Individual teachers can start without approval.
@@ -1009,7 +1016,7 @@ export default function WorkspaceHub({
         </div>
         {panel && warning}
         {panel === "chooseClass" ? (
-          <div className="hubList">
+          <div className="classPicker">
             {managedClasses.length ? (
               <>
                 <p>Choose a class to add student emails and approve exam access.</p>
@@ -1024,6 +1031,13 @@ export default function WorkspaceHub({
               <>
                 <p>Only institute owners and assigned teachers can add students to a class.
                   Create a class in your own workspace or ask an institute owner to assign you one.</p>
+                {data?.spaces.filter((s) =>
+                  s.state === "active" && ["owner", "teacher"].includes(s.role)
+                ).map((s) => (
+                  <button key={s.id} onClick={() => { select(s.id); show("class"); }}>
+                    Create class in {s.name}
+                  </button>
+                ))}
                 <button className="mainAction" onClick={() => select("")}>Open workspaces</button>
               </>
             )}
@@ -1347,7 +1361,7 @@ function ClassManager({
             {room.code && <p>Expires {date(room.codeExpires)}</p>}
           </span>
           <div className="actions">
-            {room.code && <Copy value={link(room.code)} />}
+            {room.code && <Copy key={room.code} value={link(room.code)} />}
             <button
               onClick={() =>
                 confirm(
@@ -1403,10 +1417,8 @@ function ClassManager({
           </button>
         </div>
       </div>
-      {!students.length && !pending.length && (
-        <p>{rosterOnly
-          ? "Add student emails first, then share the code or link."
-          : "Share the code for practice. Approve students here for graded exams."}</p>
+      {!rosterOnly && !students.length && !pending.length && (
+        <p>Share the code for practice. Approve students here for graded exams.</p>
       )}
       {(students.length + pending.length > 0 || search || access) && (
         <div className="deptFilters scheduleFilters">
@@ -1432,7 +1444,7 @@ function ClassManager({
             <option value="practice">
               Practice only ({students.length - eligible})
             </option>
-            <option value="pending">Invited ({pending.length})</option>
+            <option value="pending">Waiting to join ({pending.length})</option>
           </select>
           <button
             disabled={!visible.length && !waiting.length}
@@ -1447,7 +1459,7 @@ function ClassManager({
       )}
       {(search || access) && !visible.length && !waiting.length && (
         <div className="hubRow">
-          <p>No matching students or pending invitations.</p>
+          <p>No matching students.</p>
           <button
             onClick={() => {
               filter("");
@@ -1514,12 +1526,12 @@ function ClassManager({
           <div key={email} className="hubRow">
             <span>
               {email}
-              <p>Invited</p>
+              <p>Waiting to join</p>
             </span>
             <button
               onClick={() =>
                 confirm(
-                  "Cancel invitation?",
+                  "Remove this email from the student list?",
                   email + " will need to be added again for graded exams.",
                   "restrict",
                   { email },
@@ -1574,7 +1586,7 @@ function Roster({ upload, busy, existing }) {
       }}
     >
       <p>
-        Enter one email per line or upload a CSV with an Email column. This approves
+        Paste student emails separated by commas or line breaks, or upload a CSV with an Email column. This approves
         students for graded exams and restores access for removed students.
       </p>
       <p>
@@ -1588,9 +1600,16 @@ function Roster({ upload, busy, existing }) {
         onChange={async (e) => {
           const file = e.target.files?.[0];
           if (!file) return;
+          e.target.value = "";
           try {
             if (file.size > 200000) throw Error();
-            set(await file.text());
+            const contents = await file.text();
+            if (inspectRoster(contents).needsHeader) {
+              set("");
+              fail("For a file with several columns, label the student email column Email.");
+              return;
+            }
+            set(contents);
             fail("");
           } catch {
             fail("Choose a readable CSV under 200 KB.");
@@ -1632,7 +1651,9 @@ function Roster({ upload, busy, existing }) {
       <button className="mainAction" disabled={blocked}>
         Add students
       </button>
-      <p>Up to 150 addresses per import.</p>
+      <p role={additions.length > 150 ? "alert" : undefined}>
+        {additions.length > 150 ? "Split your list into batches of 150 or fewer." : "Up to 150 addresses per import."}
+      </p>
     </form>
   );
 }

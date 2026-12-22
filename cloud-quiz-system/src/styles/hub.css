@@ -533,3 +533,18 @@
  .hub .campusSummary span:nth-child(n+3){border-top:1px solid var(--line)}
  .hub .deptFilters select{width:100%}
 }
+
+.hub .classPicker {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.hub .classPicker button {
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hub .classPicker svg {
+  flex-shrink: 0;
+}

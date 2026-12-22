@@ -79,7 +79,7 @@ function EnrollmentCount({ room, manage }) {
             className="textButton"
             onClick={() => manage(room.id, "pending")}
           >
-            {pending.length} invited
+            {pending.length} waiting to join
           </button>
         </p>
       )}

@@ -176,3 +176,12 @@ test("published class codes do not grant membership of sibling classes or permis
     1,
   );
 });
+
+test("pasting multiple student emails never silently drops the second address", () => {
+  assert.deepEqual(parseRoster("one@example.edu, Two@example.edu\none@example.edu, wrong"), {
+    emails: ["one@example.edu", "two@example.edu"], invalid: 1, duplicates: 1,
+  });
+  assert.deepEqual(parseRoster("Email,Parent\none@example.edu,adult@example.edu"), {
+    emails: ["one@example.edu"], invalid: 0, duplicates: 0,
+  });
+});

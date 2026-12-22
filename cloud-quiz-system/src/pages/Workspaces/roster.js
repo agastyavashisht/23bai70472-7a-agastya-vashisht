@@ -1,4 +1,4 @@
-// Accept a single column of emails or a CSV with an Email header.
+// Accept pasted addresses or read only the Email column of a CSV.
 export function parseRoster(text) {
   const { emails, invalid, duplicates } = inspectRoster(text);
   return { emails, invalid, duplicates };
@@ -20,17 +20,24 @@ export function inspectRoster(text) {
   const header = fields(lines[0]?.line || "").findIndex((v) =>
     ["email", "email address", "e-mail"].includes(v),
   );
+  const needsHeader = header < 0 && lines.some(({ line }) => fields(line).filter(Boolean).length > 1);
   const unique = new Set(),
     invalidRows = [];
   let duplicates = 0;
   for (const { line, number } of lines.slice(header < 0 ? 0 : 1)) {
-    const email = fields(line)[Math.max(header, 0)] || "";
-    if (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email) || email.length > 254)
-      invalidRows.push(number);
-    else if (unique.has(email)) duplicates++;
-    else unique.add(email);
+    const cells = fields(line);
+    const addresses = header < 0 ? cells.filter(Boolean) : [cells[header] || ""];
+    let invalid = !addresses.length;
+    for (const email of addresses) {
+      if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email) || email.length > 254)
+        invalid = true;
+      else if (unique.has(email)) duplicates++;
+      else unique.add(email);
+    }
+    if (invalid) invalidRows.push(number);
   }
   return {
+    needsHeader,
     emails: [...unique],
     invalid: invalidRows.length,
     invalidRows,
@@ -62,7 +69,7 @@ export function rosterExport(visible, waiting) {
       p.email,
       p.eligible ? "Approved for exams" : "Practice only",
     ]),
-    ...waiting.map((email) => ["", email, "Invited"]),
+    ...waiting.map((email) => ["", email, "Waiting to join"]),
   ];
 }
 export function exportCSV(name, rows) {
