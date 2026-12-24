@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { begin, checkpoint, grade, problem, publicSession } from "./examLogic.js";
+import { checkAvailability, begin, checkpoint, grade, problem, publicSession } from "./examLogic.js";
 export function createExamService(db, authorizeStart) {
   const checked = (value) => {
     if (typeof value !== "string" || !value || value.includes("/") || value.length > 256)
@@ -18,6 +18,8 @@ export function createExamService(db, authorizeStart) {
   const sessions = db.collection("activeExams");
   async function run(uid, quizId, action, input = {}) {
     checked(quizId);
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      throw problem(400, "Invalid exam request.");
     if (!["start", "save", "submit"].includes(action)) throw problem(400, "Unknown exam action.");
     const key = createHash("sha256")
       .update(JSON.stringify([uid, quizId]))
@@ -36,8 +38,11 @@ export function createExamService(db, authorizeStart) {
       // Browser readiness is a client signal, never a substitute for authorization.
       const ready = input?.cameraReady === true && input?.fullscreen === true;
       if (action === "start") {
-        if (session?.singleAttempt && !ready && Date.now() < session.endsAt)
-          return { requiresSetup: true };
+        if (session?.singleAttempt && !ready) {
+          const now = Date.now();
+          if (now >= session.endsAt) return finish(tx, ref, session, now);
+          return { requiresSetup: true, endsAt: session.endsAt, serverTime: now };
+        }
         if (!session) {
           const quizRef = db.collection("quizzes").doc(quizId);
           const quiz = await tx.get(quizRef);
@@ -47,6 +52,7 @@ export function createExamService(db, authorizeStart) {
             const completed = await tx.get(db.collection("completedExams").doc(key));
             if (completed.exists) return { resultId: completed.data().resultId };
           }
+          checkAvailability(quiz.data(), Date.now());
           if (quiz.data().singleAttempt && !ready)
             return { requiresSetup: true };
           const questions = await tx.get(quizRef.collection("questions"));

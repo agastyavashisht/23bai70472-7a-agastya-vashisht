@@ -45,6 +45,7 @@ export function examGate(db, cid, user) {
     const access = await classAccess(db, cid, user, tx);
     if (access.role !== "student" || quiz.createdBy === user.uid)
       throw problem(403, "Only assigned students may take this exam.");
+    if (quiz.status !== "published") throw problem(409, "This quiz is not published.");
     const list = quiz.audience === "selected"
       ? (await tx.get(access.room.collection("examAudiences").doc(quizId))).data()
       : null;

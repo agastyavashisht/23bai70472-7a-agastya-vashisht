@@ -22,6 +22,16 @@ function liveCamera(stream) {
   return track?.readyState === "live" && track.enabled && !track.muted;
 }
 
+function SetupPreview({ stream }) {
+  const video = useRef(null);
+  useEffect(() => {
+    const element = video.current;
+    element.srcObject = stream;
+    return () => { element.srcObject = null; };
+  }, [stream]);
+  return <video ref={video} autoPlay muted playsInline aria-label="Check your camera framing" />;
+}
+
 export default function QuizAttempt() {
   const { quizId } = useParams();
   return <Attempt key={quizId} quizId={quizId} />;
@@ -45,6 +55,7 @@ function Attempt({ quizId }) {
 
   const [activityCount, setActivityCount] = useState(0);
   const previousAnalysis = useRef({});
+  const [resuming, setResuming] = useState(false);
   const [required, setRequired] = useState(false);
   const [admitted, setAdmitted] = useState(false);
   const [stream, setStream] = useState(null);
@@ -126,6 +137,17 @@ function Attempt({ quizId }) {
     };
   }, [required]);
 
+  const finishedSetup = (resuming || Boolean(quizInfo)) && timeLeft <= 0;
+  useEffect(() => {
+    if (required && (finishedSetup || issue || conflict)) release.current?.();
+  }, [required, finishedSetup, issue, conflict]);
+
+  function cancelCamera() {
+    release.current?.();
+    setWaiting(false);
+    setStream(null);
+  }
+
   function connect() {
     setSetupError("");
     setWaiting(true);
@@ -175,6 +197,11 @@ function Attempt({ quizId }) {
         );
         if (!live) return;
         if (data.requiresSetup) {
+          if (data.endsAt && data.serverTime) {
+            end.current = Date.now() + data.endsAt - data.serverTime;
+            setTimeLeft(Math.max(0, Math.ceil((end.current - Date.now()) / 1000)));
+            setResuming(true);
+          }
           setRequired(true);
           return;
         }
@@ -326,7 +353,7 @@ function Attempt({ quizId }) {
   }, [sync, submitting, submitFailed]);
 
   useEffect(() => {
-    if (!quizInfo) return;
+    if (!quizInfo && !resuming) return;
     const tick = () => setTimeLeft(Math.max(0, Math.ceil((end.current - Date.now()) / 1000)));
     const timer = setInterval(tick, 500);
     document.addEventListener("visibilitychange", tick);
@@ -334,7 +361,7 @@ function Attempt({ quizId }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [quizInfo]);
+  }, [quizInfo, resuming]);
   useEffect(() => {
     if (quizInfo && (timeLeft <= 0 || activityCount >= 10) && !hasAutoSubmittedRef.current) {
       hasAutoSubmittedRef.current = true;
@@ -355,6 +382,7 @@ function Attempt({ quizId }) {
         cameraReady: liveCamera(stream),
         fullscreen: document.fullscreenElement === document.documentElement,
       });
+      if (!response.resultId) throw Error("Submission could not be confirmed. Please retry.");
       result(response.resultId);
     } catch (e) {
       if (!active.current) return;
@@ -508,25 +536,59 @@ function Attempt({ quizId }) {
         Preparing exam…
       </div>
     );
-  if (required && !issue && (!admitted || !stream || !full))
+  if (required && !issue && (!admitted || !stream || !full)) {
+    const running = Boolean(quizInfo || resuming);
+    const expired = running && timeLeft <= 0;
+    const unsupported = !document.documentElement.requestFullscreen || document.fullscreenEnabled === false;
+    const retry = Boolean(quizInfo && submitFailed && (expired || activityCount >= 10));
     return (
-      <main className="student empty">
-        <h2>{quizInfo ? "Exam interrupted" : "Exam setup"}</h2>
-        <p>Camera and fullscreen are required throughout this exam.</p>
-        <p>Leaving fullscreen counts as an activity alert. An existing timer continues running.</p>
-        {setupError && <p role="alert">{setupError}</p>}
-        {!stream ? (
-          <button className="solid" disabled={waiting} onClick={connect}>
-            {waiting ? "Waiting for camera permission…" : "Enable camera"}
-          </button>
-        ) : (
-          <button className="solid" onClick={enter}>
-            {full ? "Continue to exam" : "Enter fullscreen and continue"}
-          </button>
-        )}
-        <Link to="/student?tab=tests">Back to exams</Link>
+      <main className={dark ? "student night examSetup" : "student examSetup"}>
+        <section aria-labelledby="setup-title">
+          <strong className="setup-label">EdCue · Graded exam</strong>
+          <h1 id="setup-title">{expired ? "Time is up" : running ? "Resume your exam" : "Check your setup"}</h1>
+          {running ? (
+            <div className="setup-time">
+              <strong role="timer">{Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")} left</strong>
+              <span role="status">{quizInfo ? sync : "Attempt in progress"}</span>
+            </div>
+          ) : <p>Your timer starts after both checks pass. The exam deadline still applies.</p>}
+          {conflict ? (
+            <p role="alert">Another tab changed your answers. Reload to use the saved version. Unsaved changes here will be lost.</p>
+          ) : submitting ? (
+            <p role="status">Submitting your answers…</p>
+          ) : retry ? (
+            <p role="alert">Submission failed. Reconnect to the internet and retry.</p>
+          ) : expired ? (
+            <p>Only answers saved before the deadline count. Check your attempt history for the result.</p>
+          ) : unsupported ? (
+            <p role="alert">This browser cannot enter fullscreen. Open EdCue in a desktop browser with fullscreen enabled.</p>
+          ) : (
+            <>
+              <p>Keep your camera on and stay in fullscreen. Leaving fullscreen adds an activity alert. The timer continues during interruptions.</p>
+              {stream && <SetupPreview stream={stream} />}
+              <ol>
+                <li>Camera <strong>{stream ? "Ready" : waiting ? "Checking…" : "Required"}</strong></li>
+                <li>Fullscreen <strong>{full ? "Ready" : "Required"}</strong></li>
+              </ol>
+              {setupError && <p className="warn" role="alert">{setupError}</p>}
+              {waiting ? (
+                <button className="outline" onClick={cancelCamera}>Cancel camera request</button>
+              ) : !stream ? (
+                <button className="solid" onClick={connect}>Enable camera</button>
+              ) : (
+                <button className="solid" onClick={enter}>
+                  {full ? "Continue to exam" : running ? "Enter fullscreen and resume" : "Enter fullscreen and start"}
+                </button>
+              )}
+            </>
+          )}
+          {conflict && <button className="outline" onClick={() => window.location.reload()}>Reload saved answers</button>}
+          {!conflict && !submitting && retry && <button className="solid" onClick={handleSubmit}>Retry submission</button>}
+          {!submitting && <Link to="/student?tab=tests">Back to exams</Link>}
+        </section>
       </main>
     );
+  }
   if (!quizInfo || !questions.length)
     return (
       <div className="student empty">

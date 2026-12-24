@@ -18,6 +18,8 @@ const PORT = process.env.PORT || 5000;
 app.use(cors({ origin: frontendOrigins(process.env) }));
 
 // ── Body Parser ───────────────────────────────────────────────
+// Quiz answers have a much smaller budget than syllabus uploads.
+app.use("/api/exams", express.json({ limit: "512kb" }));
 app.use(express.json({ limit: "15mb" })); // Allow base64 images + large syllabus
 
 // ── Rate Limiting ─────────────────────────────────────────────
@@ -53,7 +55,11 @@ app.use((req, res) => {
 // Global error handler
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
-  console.error("Unhandled error:", err);
+  if (err.type === "entity.too.large")
+    return res.status(413).json({ error: "Request too large. Shorten notes or reduce the upload size." });
+  if (err.type === "entity.parse.failed")
+    return res.status(400).json({ error: "Invalid request format." });
+  console.error("Unhandled error:", err.code || err.name);
   res.status(500).json({ error: "Internal server error" });
 });
 

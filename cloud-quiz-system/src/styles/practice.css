@@ -63,3 +63,49 @@
   color: var(--on);
   background: var(--primary);
 }
+
+.student.examSetup {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: clamp(16px, 4vw, 48px);
+  color: var(--ink);
+}
+.student.examSetup section {
+  box-sizing: border-box;
+  width: min(100%, 520px);
+  padding: clamp(20px, 5vw, 36px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 14px 52px rgb(13 50 45 / 8%);
+}
+.student.examSetup .setup-label {
+  color: var(--primary);
+  font-size: 13px;
+  letter-spacing: .04em;
+}
+.student.examSetup h1 { margin: 10px 0 16px; font-size: clamp(24px, 5vw, 32px); }
+.student.examSetup p { line-height: 1.55; margin: 14px 0; }
+.student.examSetup video {
+  display: block;
+  width: 100%;
+  height: min(25svh, 210px);
+  object-fit: contain;
+  border-radius: 12px;
+  background: #102522;
+  transform: scaleX(-1);
+}
+.student.examSetup ol { padding: 0; margin: 18px 0; }
+.student.examSetup li, .student.examSetup .setup-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.student.examSetup .setup-time strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.student.examSetup button { width: 100%; min-height: 46px; justify-content: center; }
+.student.examSetup a { display: block; text-align: center; margin-top: 18px; color: var(--primary); }

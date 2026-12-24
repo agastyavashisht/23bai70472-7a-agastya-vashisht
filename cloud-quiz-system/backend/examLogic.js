@@ -3,14 +3,19 @@ export function problem(status, message) {
   return Object.assign(new Error(message), { status });
 }
 export const millis = (value) => Number(value?.toMillis?.() ?? value) || Date.parse(value) || 0;
-export function begin(quiz, questions, studentId, id, now) {
+export function checkAvailability(quiz, now) {
   if (!quiz || quiz.status === "draft") throw problem(409, "This quiz is not published.");
   const end = millis(quiz.deadline);
   if (quiz.singleAttempt && !end) throw problem(409, "This exam needs a deadline.");
   const duration = Number(quiz.duration);
-  if (!Number.isFinite(duration) || duration <= 0 || !questions.length)
+  if (!Number.isFinite(duration) || duration <= 0)
     throw problem(409, "This quiz is not ready yet.");
   if (end && end <= now) throw problem(409, "This exam has closed.");
+  return { end, duration };
+}
+export function begin(quiz, questions, studentId, id, now) {
+  const { end, duration } = checkAvailability(quiz, now);
+  if (!questions.length) throw problem(409, "This quiz is not ready yet.");
   const items = questions.map((q) => {
     const correctIndex = Number(q.correctIndex);
     if (
@@ -96,10 +101,13 @@ export function checkpoint(session, input, now) {
     Number.isSafeInteger(input.activityCount) ? input.activityCount : 0,
   );
   p.aiMonitoringEnabled = Boolean(session.progress.aiMonitoringEnabled || input.aiMonitoringEnabled);
-  p.aiDetections = (Array.isArray(input.aiDetections) ? input.aiDetections : [])
+  // Clients send the entire history. Keep the acknowledged prefix across retries.
+  const prior = session.progress.aiDetections || [];
+  const incoming = Array.isArray(input.aiDetections) ? input.aiDetections : [];
+  p.aiDetections = prior.concat(incoming.slice(prior.length, 30))
     .slice(0, 30)
     .map((d) => ({
-      timestamp: Number(d?.timestamp) || now,
+      timestamp: Number.isFinite(d?.timestamp) && d.timestamp > 0 ? d.timestamp : now,
       reasons: Array.isArray(d?.reasons) ? d.reasons.slice(0, 6).map((r) => clean(r, 150)) : [],
     }));
   return { ...session, progress: p, revision: input.revision };
