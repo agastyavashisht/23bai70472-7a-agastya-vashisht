@@ -13,6 +13,29 @@ export function checkAvailability(quiz, now) {
   if (end && end <= now) throw problem(409, "This exam has closed.");
   return { end, duration };
 }
+function shuffle(values) {
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  return values;
+}
+
+// Randomize once. The session snapshot is also used for resume, marking and review.
+export function arrangeQuestions(quiz, items) {
+  if (quiz.shuffleQuestions || quiz.drawCount > 0) shuffle(items);
+  const selected = Number.isInteger(quiz.drawCount) && quiz.drawCount > 0
+    ? items.slice(0, quiz.drawCount) : items;
+  if (quiz.shuffleOptions) {
+    for (const item of selected) {
+      const order = shuffle(item.options.map((_, i) => i));
+      item.correctIndex = order.indexOf(item.correctIndex);
+      item.options = order.map(i => item.options[i]);
+    }
+  }
+  return selected;
+}
+
 export function begin(quiz, questions, studentId, id, now) {
   const { end, duration } = checkAvailability(quiz, now);
   if (!questions.length) throw problem(409, "This quiz is not ready yet.");
@@ -49,7 +72,7 @@ export function begin(quiz, questions, studentId, id, now) {
     deadline: end,
     startedAt: now,
     endsAt: Math.min(now + duration * 60000, end || Infinity),
-    questions: items,
+    questions: arrangeQuestions(quiz, items),
     progress: {},
     revision: 0,
   };

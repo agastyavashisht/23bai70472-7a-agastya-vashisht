@@ -158,3 +158,40 @@ export async function getStudentAttempts(studentId) {
   const snapshot = await getDocs(attempts);
   return snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id }));
 }
+
+export async function appendQuestions(quizId, rows) {
+  if (!rows.length || rows.length > 400) throw Error("Choose 1–400 questions.");
+  const batch = writeBatch(db.firestore || db);
+  const added = rows.map(q => {
+    const id = crypto.randomUUID();
+    const data = {
+      questionText: q.questionText.trim(), options: q.options.map(value => value.trim()),
+      correctIndex: Number(q.correctIndex), explanation: q.explanation || "",
+      difficulty: q.difficulty || "", createdAt: Date.now(),
+    };
+    batch.set(doc(db, "quizzes", quizId, "questions", id), data);
+    return { ...data, id };
+  });
+  await batch.commit();
+  return added;
+}
+
+export async function duplicateQuiz(quizId, uid) {
+  const source = await getQuizById(quizId);
+  if (!source || source.createdBy !== uid) throw Error("Quiz unavailable.");
+  const rows = await getQuizQuestions(quizId);
+  if (rows.length > 400) throw Error("Use the question bank to copy this quiz in smaller groups.");
+  // Question write rules require an existing parent owned by this teacher.
+  const copy = await createQuiz({
+    title: ("Copy of " + source.title).slice(0,120), topic: source.topic || "",
+    duration: source.duration, subjectId: source.subjectId || null, createdBy: uid,
+    singleAttempt: !!source.singleAttempt, deadline: null,
+    shuffleQuestions: !!source.shuffleQuestions, shuffleOptions: !!source.shuffleOptions,
+    drawCount: source.drawCount || 0,
+  });
+  if (rows.length) {
+    try { await appendQuestions(copy, rows); }
+    catch { throw Error("Draft created, but the question copy was not confirmed. Check My quizzes before retrying."); }
+  }
+  return copy;
+}

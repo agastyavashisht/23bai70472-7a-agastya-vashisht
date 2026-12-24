@@ -1,3 +1,5 @@
+import { reportPDF, reportRows } from "../../utils/reportFile";
+import { download, workbook } from "../../utils/workbook";
 import { useState, useContext, useEffect } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
 import { FiFlag, FiArrowLeft, FiRefreshCw } from "react-icons/fi";
@@ -82,6 +84,21 @@ function Reports({ quizId }) {
   );
   const flagged = attempts.filter((a) => a.suspiciousActivity);
   const visible = filter === "flag" ? flagged : attempts;
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  async function exportFile(format) {
+    setExporting(true);
+    setExportError("");
+    try {
+      const rows = reportRows(visible, stamp);
+      download(format === "pdf" ? await reportPDF(rows) : workbook(rows),
+        "EdCue-attempts-" + new Date().toISOString().slice(0,10) + "." + format);
+    } catch (e) {
+      setExportError(e.message || "Could not export this selection.");
+    } finally {
+      setExporting(false);
+    }
+  }
   const { scores, average, passRate } = summarizeScores(visible);
   return (
     <Desk active="reports" title={quizId ? data?.mine?.[0]?.title || "Quiz results" : "Reports"}>
@@ -151,6 +168,14 @@ function Reports({ quizId }) {
                 Clear filters
               </button>
             )}
+          </div>
+          <div className="spread paper">
+            <p role="status">{exporting ? "Preparing file…" : "Export " + visible.length + " matching attempts"}</p>
+            <div className="row">
+              <button className="outline" disabled={exporting || !visible.length} onClick={() => exportFile("pdf")}>Download PDF</button>
+              <button className="solid" disabled={exporting || !visible.length} onClick={() => exportFile("xlsx")}>Download Excel</button>
+            </div>
+            {exportError && <p role="alert">{exportError}</p>}
           </div>
           <Metrics
             items={[

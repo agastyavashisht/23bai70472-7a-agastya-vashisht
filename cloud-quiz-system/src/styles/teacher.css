@@ -375,3 +375,26 @@
   padding: 6px 10px;
 }
 .teacher .candidateList .quiet { display: block }
+
+.teacher .qt-tools, .teacher .qt-controls { min-width:0; overflow-wrap:anywhere }
+.teacher .qt-controls { border:1px solid var(--line); padding:14px; border-radius:14px }
+.teacher .qt-controls legend { padding:0 5px; font-weight:600 }
+.teacher .qt-controls label, .teacher .qt-list label {
+  display:flex; align-items:center; gap:10px; padding:9px 0; color:var(--ink); font-size:14px;
+}
+.teacher .qt-tools :is(select,input:not([type=checkbox])), .teacher .qt-controls input[type=number] {
+  display:block; min-width:0; width:100%; max-width:100%; font:inherit; padding:10px;
+  border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:9px;
+}
+.teacher .qt-controls input[type=number] { max-width:105px; margin-left:auto }
+.teacher :is(.qt-controls,.qt-list) input[type=checkbox] {
+  width:19px; height:19px; margin:0; flex-shrink:0; accent-color:var(--primary);
+}
+.teacher .qt-list { max-height:330px; overflow:auto; overscroll-behavior:contain }
+.teacher .qt-list label { border-bottom:1px solid var(--line); cursor:pointer; align-items:flex-start }
+.teacher .qt-list small { display:block; text-transform:none; letter-spacing:normal; font-weight:400; font-size:13px; margin-top:5px }
+.teacher .qt-tools .row { flex-wrap:wrap }
+@media(max-width:600px) {
+  .teacher .qt-tools button { min-height:44px }
+  .teacher .qt-tools :is(select,input:not([type=checkbox])) { font-size:16px }
+}

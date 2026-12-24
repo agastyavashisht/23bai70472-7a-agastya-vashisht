@@ -1,3 +1,4 @@
+import QuizTools from "./QuizTools";
 import { useState, useEffect, useContext } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { FiPlus, FiCheck, FiArrowLeft, FiTrash2 } from "react-icons/fi";
@@ -164,6 +165,9 @@ export default function EditQuiz() {
     });
     return () => { active = false; };
   }, [inClass, singleAttempt, quizId, reload]);
+  const [shuffleQuestions, mix] = useState(false);
+  const [shuffleOptions, mixOptions] = useState(false);
+  const [drawCount, draw] = useState("");
   const [draft, setDraft] = useState(true);
   const [subjects, list] = useState([]);
   const [subjectId, choose] = useState("");
@@ -191,6 +195,9 @@ export default function EditQuiz() {
         throw Error("Quiz unavailable.");
       const items = await getQuizQuestions(quizId);
       if (!live) return;
+      mix(!!q.shuffleQuestions);
+      mixOptions(!!q.shuffleOptions);
+      draw(q.drawCount || "");
       setGenerated(!!q.aiGenerated);
       setSingleAttempt(!!q.singleAttempt);
       setSavedExam(!!q.singleAttempt);
@@ -201,7 +208,7 @@ export default function EditQuiz() {
       setDuration(q.duration);
       setDeadline(localTime(q.deadline));
       set(items);
-      select(items.length ? null : "new");
+      select(null);
       show(true);
     }
     load().catch((e) => {
@@ -232,6 +239,7 @@ export default function EditQuiz() {
       if (singleAttempt && !deadline)
         throw Error("Choose a deadline for the exam.");
       const info = {
+        shuffleQuestions, shuffleOptions, drawCount: Number(drawCount),
         singleAttempt,
         title: title.trim(),
         subjectId: subjectId || null,
@@ -400,6 +408,18 @@ export default function EditQuiz() {
                   ? "Camera and fullscreen are required. Scores appear on submission. Answer review opens at the deadline set when the student starts."
                   : "Camera and fullscreen are optional. Students can review answers after submitting and try again."}
               </p>
+              <fieldset className="qt-controls" disabled={busy}>
+                <legend>Question delivery</legend>
+                <label><input type="checkbox" checked={shuffleQuestions}
+                  onChange={e => mix(e.target.checked)} /> Shuffle question order</label>
+                <label><input type="checkbox" checked={shuffleOptions}
+                  onChange={e => mixOptions(e.target.checked)} /> Shuffle answer options</label>
+                {questions.length > 0 && <label>Random questions per attempt
+                  <input type="number" min="1" max={questions.length} step="1" placeholder={"All " + questions.length}
+                    value={drawCount} onChange={e => draw(e.target.value)} />
+                </label>}
+                <p>{drawCount ? "A random subset is drawn in random order." : "Leave the count blank to use all questions."} Changes apply to new attempts only.</p>
+              </fieldset>
               {inClass && singleAttempt && (
                 <ExamAudience value={audience} change={setAudience}
                   busy={busy} retry={() => refresh((n) => n + 1)} showConfirmation={!!quizId} />
@@ -453,6 +473,9 @@ export default function EditQuiz() {
               )}
             </form>
             <div className="stack">
+              {quizId && <QuizTools key={quizId} quizId={quizId} uid={currentUser.uid}
+                draft={draft} busy={busy} run={run} questions={questions}
+                added={items => { set(prev => [...prev, ...items]); success(items.length + " questions added."); }} />}
               <section className="paper">
                 <div className="spread">
                   <h2>Questions · {questions.length}</h2>

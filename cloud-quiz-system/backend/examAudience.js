@@ -38,6 +38,9 @@ export function prepareExam(input, students, previous, now) {
   return {
     fields: {
       title, topic, subjectId, duration, deadline, singleAttempt, audience,
+      shuffleQuestions: details.shuffleQuestions === true,
+      shuffleOptions: details.shuffleOptions === true,
+      drawCount: Number.isSafeInteger(details.drawCount) && details.drawCount > 0 ? details.drawCount : 0,
       updatedAt: now,
       ...(publish === true ? { status: "published", publishedAt: now } : {}),
     },
