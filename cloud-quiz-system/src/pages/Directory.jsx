@@ -12,7 +12,7 @@ export default function Directory() {
   if (loading) return <p role="status">Opening workspaces…</p>;
   if (!currentUser) {
     if (/^[A-Z2-9]{8,32}$/.test(code)) sessionStorage.setItem("cq:join", code);
-    return <Navigate to="/" replace />;
+    return <Navigate to="/login" replace />;
   }
   if (!currentUser.emailVerified)
     return (

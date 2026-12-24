@@ -19,7 +19,13 @@ import { isRetiredAccount } from "./retiredAccounts";
 export default function Signup() {
   const { seconds, reserve } = useVerificationCooldown();
   const invite = invitationCode(useLocation().hash.slice(1));
-  const loginTo = invite ? "/#" + invite : "/";
+  const path = new URLSearchParams(useLocation().search).get("path");
+  function rememberPath(uid) {
+    if (invite || !["teacher", "student"].includes(path)) return;
+    // This only orders onboarding choices. Membership and permissions are unchanged.
+    try { sessionStorage.setItem("cq:intent:" + uid, path); } catch { /* Storage disabled */ }
+  }
+  const loginTo = invite ? "/#" + invite : "/login";
   const [step, setStep] = useState(1);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -43,7 +49,8 @@ export default function Signup() {
     if (loading || googleBusy) return;
     setGoogleBusy(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const { user } = await signInWithPopup(auth, googleProvider);
+      rememberPath(user.uid);
       window.location.replace(invite ? "/invite#" + invite : "/workspaces");
     } catch (err) {
       if (err.code !== "auth/popup-closed-by-user") error(err.message, 4000);
@@ -77,6 +84,7 @@ export default function Signup() {
         password,
       );
       await updateProfile(userCred.user, { displayName: name.trim() });
+      rememberPath(userCred.user.uid);
       setCreatedUser(userCred.user);
       setStep(2);
       try {
@@ -138,7 +146,7 @@ export default function Signup() {
               return;
             }
             await signOut(auth);
-            navigate("/");
+            navigate(loginTo);
           }}
         >
           {invite ? "I’ve verified my email" : "Go to sign in"} <FiArrowRight />
@@ -158,7 +166,7 @@ export default function Signup() {
     <AuthLayout
       signup
       loginTo={loginTo}
-      title={teacherCode(invite) ? "Join EdCue as a teacher" : invite ? "Join your class" : "Create your account"}
+      title={teacherCode(invite) ? "Join EdCue as a teacher" : invite ? "Join your class" : path === "teacher" ? "Start teaching with EdCue" : path === "student" ? "Start learning with EdCue" : "Create your account"}
       subtitle={invite ? "Create your account using the email address that received the invitation." : "One account for all your classes and institutions."}
     >
       <form onSubmit={handleSignup}>

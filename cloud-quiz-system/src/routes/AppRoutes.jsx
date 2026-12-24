@@ -1,5 +1,16 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { lazy, Suspense } from "react";
+
+import { classId } from "../firebase/firebase";
+
+const Home = lazy(() => import("../pages/Home"));
+function Entry() {
+  const { state, hash, search } = useLocation();
+  // Existing classroom, authentication and invitation links must keep their destination.
+  if (classId || state?.from || (hash && !["#start", "#faq", "#top"].includes(hash)) ||
+      new URLSearchParams(search).has("mode")) return <Login />;
+  return <Home />;
+}
 
 // Lazy-loaded pages
 const Directory = lazy(() => import("../pages/Directory"));
@@ -55,7 +66,8 @@ export default function AppRoutes() {
     <Suspense fallback={<PageLoader />}>
       <Routes>
         {/* Public Routes */}
-        <Route path="/" element={<Login />} />
+        <Route path="/" element={<Entry />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/invite" element={<TeacherInvite />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/workspaces" element={<Directory />} />

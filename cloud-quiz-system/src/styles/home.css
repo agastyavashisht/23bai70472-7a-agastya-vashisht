@@ -1,0 +1,76 @@
+.ec-home { --ink:#103d33; --green:#19694e; --lime:#cff59f; background:#fafbf5; color:var(--ink); min-height:100svh; font:500 16px/1.55 Inter,system-ui,sans-serif; }
+.ec-home .ec-width { width:min(1152px,91%); margin-inline:auto }
+.ec-home a { color:inherit; text-decoration:none; display:inline-flex; align-items:center; gap:9px; font-weight:600 }
+.ec-home a:hover { text-decoration:underline; text-underline-offset:4px }
+.ec-home :focus-visible { outline:3px solid #4175df; outline-offset:4px }
+.ec-home header { border-bottom:1px solid #dae3d9 }
+.ec-home .ec-nav,.ec-home footer { display:flex; align-items:center; gap:27px; min-height:84px; font-size:15px }
+.ec-home .edcue-lockup { width:132px }
+.ec-home .ec-nav nav { display:flex; gap:32px; margin:auto }
+.ec-home .ec-btn,.ec-home .ec-next,.ec-home .ec-score button { display:inline-flex; align-items:center; justify-content:center; gap:14px; background:var(--ink); color:white; font-weight:600; border-radius:11px; padding:14px 22px; text-decoration:none }
+.ec-home .ec-btn:hover,.ec-home .ec-next:hover { background:var(--green); text-decoration:none }
+.ec-home .ec-nav .ec-btn { padding:10px 17px }
+.ec-home .ec-hero { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:5%; padding-block:clamp(55px,7vw,112px) }
+.ec-home .ec-kicker { display:flex; align-items:center; gap:10px; color:var(--green); font-weight:700; font-size:13px; letter-spacing:.09em; text-transform:uppercase }
+.ec-home .ec-kicker:before { content:""; width:28px; height:3px; background:currentColor }
+.ec-home h1 { font-size:clamp(50px,5.7vw,81px); line-height:1.04; letter-spacing:-.064em; margin:24px 0 }
+.ec-home h1 em { color:var(--green); font-family:Georgia,serif; font-weight:400; letter-spacing:-.047em; font-size:1.07em }
+.ec-home .ec-lead { max-width:435px; font-size:clamp(17px,1.55vw,21px); font-weight:400; color:#415e53 }
+.ec-home .ec-actions { display:flex; align-items:center; flex-wrap:wrap; gap:18px 26px; margin:32px 0 12px }
+.ec-home small,.ec-home .ec-feedback { color:#526a5e; font-size:13px }
+.ec-home .ec-stage { background:radial-gradient(ellipse at 95% 0,#346f55,transparent 63%),#103f34; border-radius:34px; padding:clamp(20px,3.6vw,54px); position:relative; isolation:isolate; overflow:hidden }
+.ec-home .ec-stage:before,.ec-home .ec-stage:after { content:""; position:absolute; z-index:-1; width:90%; aspect-ratio:1; border-radius:50%; border:1px solid #d2fcb083; box-shadow:0 0 0 22px #c1ed9b23,0 0 0 44px #c1ed9b23,0 0 0 66px #c1ed9b23; left:-53%; top:41% }
+.ec-home .ec-stage:after { left:55%; top:-56% }
+.ec-home .ec-sample { background:white; padding:clamp(18px,2vw,30px); border-radius:20px; box-shadow:0 18px 32px #07251e4d }
+.ec-home .ec-sample-top,.ec-home summary { display:flex; align-items:center; justify-content:space-between; font-weight:600; gap:10px }
+.ec-home .ec-sample-top span:last-child { font-size:13px; color:var(--green) }
+.ec-home .ec-meter { display:flex; gap:5px; margin:12px 0 18px }
+.ec-home .ec-meter i { flex:1; background:#e1ebe4; height:4px; border-radius:4px }
+.ec-home .ec-meter .filled { background:var(--green) }
+.ec-home .ec-graph { background-color:#eff8e9; background-image:linear-gradient(#28734f10 1px,transparent 1px),linear-gradient(90deg,#28734f10 1px,transparent 1px); background-size:20px 20px; border-radius:12px; padding:10px }
+.ec-home .ec-graph svg { display:block; width:100%; height:145px }
+.ec-home .ec-sample h2 { font-size:clamp(18px,1.5vw,22px); margin:18px 0 14px; line-height:1.25; letter-spacing:-.035em }
+.ec-home .ec-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px }
+.ec-home .ec-options button { background:white; color:var(--ink); border:1px solid #d5e2d9; display:flex; align-items:center; gap:10px; padding:10px; min-height:48px; opacity:1; transform:none; box-shadow:none }
+.ec-home .ec-options button span { background:#eff4ee; border-radius:6px; width:25px; line-height:25px; font-size:12px }
+.ec-home .ec-options button:hover:enabled,.ec-home .ec-options .right { background:#e3fad5; border-color:#3a885d }
+.ec-home .ec-options .wrong { background:#fff0eb; border-color:#bb5945 }
+.ec-home .ec-feedback,.ec-home .ec-next,.ec-home .ec-score p { margin-top:15px }
+.ec-home .ec-score button { margin-top:24px }
+.ec-home .ec-path { padding:76px 0; background:#eaf3e6 }
+.ec-home .ec-path h2,.ec-home .ec-faq h2 { font-size:clamp(32px,4vw,52px); letter-spacing:-.055em; line-height:1.12 }
+.ec-home .ec-switch { display:inline-flex; margin:24px 0 36px; background:white; padding:4px; border-radius:14px }
+.ec-home .ec-switch button { background:transparent; color:var(--ink); padding:12px 20px }
+.ec-home .ec-switch [aria-pressed=true] { background:var(--ink); color:white }
+.ec-home .ec-path ol { display:grid; grid-template-columns:repeat(3,1fr); list-style:none; gap:5%; margin-bottom:36px }
+.ec-home .ec-path li { border-top:1px solid #b9cdb9; padding-top:22px }
+.ec-home .ec-path li span { color:var(--green); font-size:14px; font-weight:700 }
+.ec-home .ec-path h3 { margin:9px 0; font-size:22px; letter-spacing:-.04em }
+.ec-home .ec-path li p,.ec-home details p { color:#415e53; font-weight:400 }
+.ec-home .ec-faq { display:grid; grid-template-columns:2fr 3fr; gap:5%; padding:86px 0 }
+.ec-home details { border-bottom:1px solid #cedbce }
+.ec-home summary { cursor:pointer; list-style:none; padding:20px 0; font-size:18px }
+.ec-home summary::-webkit-details-marker { display:none }
+.ec-home summary svg { flex:none }
+.ec-home details[open] svg { transform:rotate(45deg) }
+.ec-home details p { padding-bottom:22px }
+.ec-home footer { justify-content:space-between; border-top:1px solid #cedbce }
+@media(max-width:850px) {
+  .ec-home .ec-hero,.ec-home .ec-path ol,.ec-home .ec-faq { grid-template-columns:1fr; gap:34px }
+  .ec-home .ec-width:not(.ec-nav) { max-width:580px }
+  .ec-home .ec-nav nav { display:none }
+  .ec-home .ec-nav>a:first-child { margin-right:auto }
+  .ec-home h1 { font-size:clamp(48px,10vw,70px) }
+  .ec-home .ec-stage { padding:clamp(14px,5vw,40px) }
+  .ec-home .ec-path,.ec-home .ec-faq { padding:52px 0 }
+}
+@media(max-width:520px) {
+  .ec-home .ec-nav { min-height:68px; gap:13px; font-size:13px }
+  .ec-home .edcue-lockup { width:96px }
+  .ec-home .ec-nav .ec-btn { padding:10px }
+  .ec-home .ec-nav .ec-btn svg { display:none }
+  .ec-home .ec-hero { padding-block:42px }
+  .ec-home .ec-actions { font-size:14px; gap:16px }
+  .ec-home .ec-actions .ec-btn { padding:13px 15px; gap:7px }
+  .ec-home .ec-options button { padding:7px; gap:6px; font-size:13px }
+}
