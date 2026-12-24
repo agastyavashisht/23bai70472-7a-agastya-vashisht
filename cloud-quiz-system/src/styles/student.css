@@ -994,3 +994,39 @@
     max-width: 110px;
   }
 }
+
+.student .quickTabs { display:none }
+@media (max-width:800px) {
+  .student aside .quickTabs {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:4px;
+    margin-top:6px;
+  }
+  .student aside .quickTabs a {
+    flex-direction:column;
+    color:var(--muted);
+    padding:6px 0;
+    font-size:12px;
+    gap:3px;
+    min-height:52px;
+    border-radius:10px;
+    text-align:center;
+  }
+  .student aside .quickTabs a[aria-current="page"] {
+    background:var(--tint);
+    color:var(--primary);
+    font-weight:700;
+  }
+  .student aside .mobile, .student main .next :is(.solid,.outline) {
+    min-width:44px;
+    min-height:44px;
+  }
+  .student main :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size:16px }
+  .student main { padding-bottom:calc(48px + env(safe-area-inset-bottom)) }
+  .student main :is(button,a,input,select,textarea,summary) { scroll-margin-top:145px }
+  .student main .next .row { gap:10px; flex-wrap:wrap }
+}
+@media (max-height:530px) and (max-width:800px) {
+  .student aside:not(.expanded) { position:static }
+}

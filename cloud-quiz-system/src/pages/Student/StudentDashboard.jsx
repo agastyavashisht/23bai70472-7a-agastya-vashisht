@@ -290,7 +290,7 @@ function Overview({ open, subjects, items, stats }) {
     <>
       <section className="next">
         <div>
-          <small>{next ? "Next exam" : "Study time"}</small>
+          <small>{next?.resume ? "In progress" : next?.singleAttempt ? "Next exam" : next ? "Practice quiz" : "Study time"}</small>
           <h2>{next?.title || "You’re all caught up."}</h2>
           {next ? (
             <>
@@ -406,13 +406,14 @@ export default function StudentDashboard() {
   }, [active]);
   const { quizzes = [], items = [], stats } = data || {};
   const latest = new Map([...items].reverse().map((a) => [a.quizId, a]));
-  const pending = quizzes.filter((q) => !latest.has(q.id));
+  const pending = quizzes.filter((q) => q.resume || !latest.has(q.id));
   const done = quizzes
     .filter((q) => latest.has(q.id))
     .map((q) => ({ ...q, attempt: latest.get(q.id) }));
   const open = pending
     .filter((q) => !q.deadline || at(q.deadline) > now)
-    .sort((a, b) => (at(a.deadline) || Infinity) - (at(b.deadline) || Infinity));
+    .sort((a, b) => Number(Boolean(b.resume)) - Number(Boolean(a.resume)) ||
+      (at(a.deadline) || Infinity) - (at(b.deadline) || Infinity));
   const closed = pending.filter((q) => q.deadline && at(q.deadline) <= now);
   const pages = {
     home: <Overview {...{ open, subjects, items, stats }} />,

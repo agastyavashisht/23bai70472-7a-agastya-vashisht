@@ -74,3 +74,22 @@
   .ec-home .ec-actions .ec-btn { padding:13px 15px; gap:7px }
   .ec-home .ec-options button { padding:7px; gap:6px; font-size:13px }
 }
+
+.ec-home .ec-install button {
+  display:inline-flex; align-items:center; gap:8px; color:var(--green);
+  padding:10px 0; min-height:44px; font-weight:600; background:transparent;
+  box-shadow:none; transform:none;
+}
+.ec-home .ec-install button:hover { text-decoration:underline }
+.ec-home .ec-install div { max-width:425px; font-size:14px; border-left:3px solid var(--green); padding-left:14px }
+.ec-home .ec-install p + p { margin-top:8px }
+@media(max-width:600px) {
+  .ec-home .ec-nav a,.ec-home .ec-actions a { min-height:44px }
+  .ec-home .ec-nav { flex-wrap:wrap; row-gap:5px; padding-block:8px }
+  .ec-home .ec-hero { grid-template-columns:minmax(0,1fr); padding-block:32px; gap:20px }
+  .ec-home .ec-options button { min-height:48px }
+  .ec-home .ec-stage { padding:12px }
+  .ec-home .ec-sample { padding:16px }
+  .ec-home .ec-path .ec-btn { width:100% }
+  .ec-home .ec-graph svg { height:120px }
+}

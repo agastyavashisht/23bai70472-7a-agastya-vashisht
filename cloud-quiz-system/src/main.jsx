@@ -1,3 +1,4 @@
+import "./install";
 import { classId } from "./firebase/firebase";
 import "./edcueIcon";
 import React from "react";

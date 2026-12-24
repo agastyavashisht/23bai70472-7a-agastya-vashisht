@@ -86,6 +86,25 @@ export default function Workspace({
             {open ? <FiX /> : <FiMenu />}
           </button>
         </div>
+        {!open && (role === "Student" || role === "Teacher") && (
+          <div className="quickTabs" role="navigation" aria-label={role + " shortcuts"}>
+            {(role === "Teacher"
+              ? [["home", "Home"], ["quizzes", "Quizzes"], ["create", "Create"], ["reports", "Reports"]]
+              : [["home", "Home"], ["tests", "Exams"], ["analytics", "Progress"], ["goals", "Goals"]]
+            ).map(([key, label]) => {
+              if (!menu[key]) return null;
+              const [, Icon, path] = menu[key];
+              return (
+                <Link key={key} to={path || (key === "home" ? home : home + "?tab=" + key)}
+                  aria-current={active === key ? "page" : undefined}
+                  onClick={() => window.scrollTo(0, 0)}>
+                  <Icon aria-hidden="true" />
+                  {label}{key === "tests" && count > 0 ? " (" + count + ")" : ""}
+                </Link>
+              );
+            })}
+          </div>
+        )}
         <nav aria-label={role}>
           {import.meta.env.MODE !== "demo" && (
             <div>

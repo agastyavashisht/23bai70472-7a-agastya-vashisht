@@ -1,0 +1,28 @@
+{
+  "id": "/",
+  "name": "EdCue",
+  "short_name": "EdCue",
+  "description": "Quizzes, exams and learning progress for your classes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fafbf5",
+  "theme_color": "#103d33",
+  "categories": [
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "/edcue-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/edcue-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

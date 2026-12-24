@@ -559,3 +559,11 @@
   margin: 0;
   accent-color: var(--green);
 }
+
+@media(max-width:650px){
+  .hub :is(button,select,summary,nav a) { min-height:44px }
+  .hub :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size:16px }
+  .hub .hubResume { overflow-wrap:anywhere }
+  .hub dialog { max-height:90dvh; overflow-y:auto; overscroll-behavior:contain }
+  .hub main { padding-bottom:calc(36px + env(safe-area-inset-bottom)) }
+}

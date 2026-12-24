@@ -1,9 +1,30 @@
-import { useContext, useState } from "react";
+import { useContext, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
-import { FiArrowRight, FiPlayCircle, FiCheck, FiPlus, FiRefreshCw } from "react-icons/fi";
+import { FiArrowRight, FiPlayCircle, FiCheck, FiPlus, FiRefreshCw, FiDownload } from "react-icons/fi";
 import { AuthContext } from "../context/AuthContext";
 import EdCue from "../components/EdCue";
 import "../styles/home.css";
+
+import { observeInstall, installState, installApp } from "../install";
+
+function Install() {
+  const state = useSyncExternalStore(observeInstall, installState);
+  const [help, showHelp] = useState(false);
+  if (state === "installed") return null;
+  return (
+    <div className="ec-install">
+      <button type="button" aria-expanded={help} onClick={async () => {
+        if (state === "prompt") showHelp(!(await installApp()));
+        else showHelp(!help);
+      }}><FiDownload aria-hidden="true" /> Install EdCue</button>
+      {help && <div role="status">
+        <p><strong>iPhone or iPad</strong> · Open in Safari, tap Share, then Add to Home Screen.</p>
+        <p><strong>Android or desktop</strong> · Look for Install app or Add to Home screen in your browser menu.</p>
+        <p>If installation is unavailable, bookmark this page. Classes and exams require internet access.</p>
+      </div>}
+    </div>
+  );
+}
 
 const quiz = [
   ["What is the length of side c?", ["6 cm", "7 cm", "8 cm", "10 cm"], 3, "6² + 8² = 100, so the longest side measures 10 cm."],
@@ -98,6 +119,7 @@ export default function Home() {
               <a href="/demo/index.html#/tour"><FiPlayCircle size={21} /> Explore demo</a>
             </div>
             <small>Try the demo without an account.</small>
+            <Install />
           </div>
           <div className="ec-stage"><Sample /></div>
         </div>
