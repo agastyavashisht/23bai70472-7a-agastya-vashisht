@@ -1,9 +1,9 @@
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { lazy, Suspense } from "react";
 
-import { classId } from "../firebase/firebase";
+import { classId } from "../firebase/classPath";
 
-const Home = lazy(() => import("../pages/Home"));
+import Home from "../pages/Home";
 function Entry() {
   const { state, hash, search } = useLocation();
   // Existing classroom, authentication and invitation links must keep their destination.
@@ -32,7 +32,7 @@ const SubjectDetail = lazy(() => import("../pages/Student/SubjectDetail"));
 const QuizAttempt = lazy(() => import("../pages/Student/QuizAttempt"));
 const Result = lazy(() => import("../pages/Student/Result"));
 
-import ProtectedRoute from "./ProtectedRoute";
+const ProtectedRoute = lazy(() => import("./ProtectedRoute"));
 
 /* Minimal fallback shown while a chunk loads */
 function PageLoader() {

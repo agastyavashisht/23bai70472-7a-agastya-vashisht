@@ -1,6 +1,5 @@
 import "./install";
-import { classId } from "./firebase/firebase";
-import "./edcueIcon";
+import { classId } from "./firebase/classPath";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";

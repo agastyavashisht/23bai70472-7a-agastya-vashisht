@@ -93,3 +93,26 @@
   .ec-home .ec-path .ec-btn { width:100% }
   .ec-home .ec-graph svg { height:120px }
 }
+
+.ec-home .ec-join {
+  max-width:410px; margin:22px 0 8px; padding:18px 0 0; border:0;
+  border-top:1px solid #d4e2d7; background:none; box-shadow:none;
+}
+.ec-home .ec-join label { display:block; margin:0 0 8px; font-size:15px; font-weight:600; color:var(--ink) }
+.ec-home .ec-join > div { display:flex; gap:8px }
+.ec-home .ec-join input {
+  flex:1; width:100%; min-width:0; padding:12px; margin:0; border:1px solid #afc6ba;
+  border-radius:10px; color:var(--ink); background:white; font:600 16px/1.35 Inter,system-ui,sans-serif;
+  text-transform:uppercase; letter-spacing:.08em;
+}
+.ec-home .ec-join input::placeholder { font-weight:400; font-size:14px; text-transform:none; letter-spacing:normal; color:#546c63 }
+.ec-home .ec-join button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:12px 16px;
+  border-radius:10px; min-height:46px; background:var(--lime); color:var(--ink); font-weight:700;
+}
+.ec-home .ec-join button:hover { background:#bae689; box-shadow:none; transform:none }
+.ec-home .ec-join p { color:#983522; font-size:14px; margin-top:8px }
+@media(max-width:370px) {
+  .ec-home .ec-join button { padding:10px }
+  .ec-home .ec-join button svg { display:none }
+}

@@ -1,3 +1,4 @@
+import { quizGroups } from "../utils/quickAccess";
 import {
   collection,
   addDoc,
@@ -102,6 +103,21 @@ export async function getAttemptsByTeacher(teacherId, quizzes) {
   const mine = (quizzes || (await getAllQuizzes())).filter(
     (q) => q.createdBy === teacherId,
   );
+  // Classroom teachers can read attempts in their own class. The legacy rules
+  // authorize one quiz at a time, so keep the per-quiz query in that workspace.
+  if (db.type === "document") {
+    const groups = quizGroups(mine, teacherId);
+    const rows = [];
+    for (let i = 0; i < groups.length; i += 4) {
+      const snapshots = await Promise.all(groups.slice(i, i + 4).map(ids =>
+        getDocs(query(collection(db, "attempts"), where("quizId", "in", ids))),
+      ));
+      for (const snapshot of snapshots) {
+        for (const d of snapshot.docs) rows.push({ ...d.data(), id: d.id });
+      }
+    }
+    return rows;
+  }
   const results = [];
   for (let i = 0; i < mine.length; i += 8)
     results.push(

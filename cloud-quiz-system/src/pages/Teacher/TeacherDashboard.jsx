@@ -232,8 +232,10 @@ function Overview({ quizzes, attempts, dark, flagged, name }) {
 function QuizRows({ quizzes, attempts, full }) {
   const now = useClock();
   if (!quizzes.length) return <p className="empty">No quizzes to show.</p>;
+  const counts = new Map();
+  for (const { quizId } of attempts) counts.set(quizId, (counts.get(quizId) || 0) + 1);
   return quizzes.map((q) => {
-    const n = attempts.filter((a) => a.quizId === q.id).length;
+    const n = counts.get(q.id) || 0;
     return (
       <div className="line quizrow" key={q.id}>
         <div className="initial">

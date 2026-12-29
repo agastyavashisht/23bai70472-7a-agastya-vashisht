@@ -567,3 +567,10 @@
   .hub dialog { max-height:90dvh; overflow-y:auto; overscroll-behavior:contain }
   .hub main { padding-bottom:calc(36px + env(safe-area-inset-bottom)) }
 }
+
+.hub .hubResume .resumeActions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; flex:1 1 auto }
+.hub .hubResume .resumeActions button { min-height:44px }
+@media (max-width:640px) {
+  .hub .hubResume .resumeActions { display:grid; width:100%; grid-template-columns:1fr 1fr }
+  .hub .hubResume .resumeActions .mainAction { grid-column:1/-1 }
+}

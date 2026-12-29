@@ -1,6 +1,7 @@
 import { useContext, useState, useSyncExternalStore } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { FiArrowRight, FiPlayCircle, FiCheck, FiPlus, FiRefreshCw, FiDownload } from "react-icons/fi";
+import { classCode } from "../utils/quickAccess";
 import { AuthContext } from "../context/AuthContext";
 import EdCue from "../components/EdCue";
 import "../styles/home.css";
@@ -93,6 +94,31 @@ const paths = {
   ],
 };
 
+function JoinClass() {
+  const navigate = useNavigate();
+  const [code, change] = useState("");
+  const [invalid, warn] = useState(false);
+  function join(e) {
+    e.preventDefault();
+    const value = classCode(code);
+    if (!value) return warn(true);
+    navigate("/invite#" + value);
+  }
+  return (
+    <form className="ec-join" onSubmit={join}>
+      <label htmlFor="class-code">Have a class code?</label>
+      <div>
+        <input id="class-code" type="text" placeholder="8-character code" value={code}
+          maxLength={24} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+          aria-invalid={invalid} aria-describedby={invalid ? "code-error" : undefined}
+          onChange={e => { change(e.target.value); warn(false); }} />
+        <button type="submit">Join class <FiArrowRight aria-hidden="true" /></button>
+      </div>
+      {invalid && <p role="alert" id="code-error">Enter the 8 letters or digits from your teacher’s code. Digits run from 2 to 9.</p>}
+    </form>
+  );
+}
+
 export default function Home() {
   const { currentUser } = useContext(AuthContext);
   const [role, select] = useState("Teachers");
@@ -113,12 +139,12 @@ export default function Home() {
           <div>
             <p className="ec-kicker">For teachers and students</p>
             <h1>Quiz today.<br /><em>Know what to<br />teach next.</em></h1>
-            <p className="ec-lead">Draft quizzes with AI, run graded exams and see where your class needs more practice.</p>
+            <p className="ec-lead">Create quizzes with AI, take exams and track progress by topic.</p>
             <div className="ec-actions">
               <Link className="ec-btn" to={destination}>{signedIn ? "Open workspaces" : "Start for free"} <FiArrowRight /></Link>
               <a href="/demo/index.html#/tour"><FiPlayCircle size={21} /> Explore demo</a>
             </div>
-            <small>Try the demo without an account.</small>
+            <JoinClass />
             <Install />
           </div>
           <div className="ec-stage"><Sample /></div>
@@ -140,7 +166,7 @@ export default function Home() {
             {[
               ["Is EdCue free?", "You can create a workspace and join classes for free. AI features have usage limits."],
               ["Do I need a camera?", "Camera and fullscreen are optional for practice. Both are required throughout a graded exam. Leaving fullscreen adds an activity alert, and the timer keeps running during interruptions."],
-              ["How do I join a class?", "Sign in, open Workspaces and choose Join a class. Enter your teacher’s code. Your teacher must approve access to graded exams."],
+              ["How do I join a class?", "Enter your teacher’s code on the homepage. Sign in or create an account, then confirm the class. Your teacher must approve access to graded exams."],
               ["Can I edit an AI quiz?", "Yes. Review the questions, options and correct answers before publishing the quiz to your class."],
             ].map(([title, body]) => <details key={title}><summary>{title}<FiPlus aria-hidden="true" /></summary><p>{body}</p></details>)}
           </div>

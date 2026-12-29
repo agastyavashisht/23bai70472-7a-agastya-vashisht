@@ -1,3 +1,4 @@
+import { classActions } from "../../utils/quickAccess";
 import {
   CollegeClasses,
   ClassFilters,
@@ -458,12 +459,14 @@ export default function WorkspaceHub({
                       {recent.room.role === "teacher" ? "Teacher" : "Student"}
                     </p>
                   </div>
-                  <button
-                    className="mainAction"
-                    onClick={() => open(recent.room)}
-                  >
-                    Continue to class <FiArrowRight />
-                  </button>
+                  <div className="resumeActions">
+                    <button className="mainAction" onClick={() => open(recent.room)}>
+                      Continue to class <FiArrowRight />
+                    </button>
+                    {!preview && classActions(recent.room.role).map(([label, path]) => (
+                      <button key={path} onClick={() => open(recent.room, path)}>{label}</button>
+                    ))}
+                  </div>
                 </section>
               )}
               {!recent && data.legacy && !preview && (
